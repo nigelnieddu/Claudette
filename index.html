@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proteus × SA — Launch Command + Claudette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --dark:#003328;--mid:#005540;--teal:#00c896;--light:#e8faf4;
+  --gold:#d4a557;--white:#fff;--text:#1a2e28;--muted:#5a7a70;--offwh:#f5fbf8;
+  --red:#c84040;--amber:#d48020;
+  --claude-c:#00c896;--manus-c:#d4a557;--human-c:#7ab8f5;
+  --bg:#071510;--panel:#0d1f18;--border:rgba(0,200,150,0.12);
+  --chat-bg:#0a1a12;
+}
+html,body{height:100vh;overflow:hidden;font-family:'Barlow',sans-serif;
+          background:var(--bg);color:#cce8dc;font-size:9pt;}
+
+/* ══ LAYOUT ══════════════════════════════════════════ */
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;}
+.content{display:flex;flex-direction:row;height:100%;overflow:hidden;}
+.content.chat-hidden .claudette-panel{display:none;}
+.content.chat-hidden .divider{display:none;}
+
+/* ══ HEADER ══════════════════════════════════════════ */
+.hdr{background:rgba(3,20,12,0.98);border-bottom:2px solid var(--teal);
+     padding:0 16px;display:flex;align-items:center;gap:12px;
+     position:relative;z-index:50;backdrop-filter:blur(10px);}
+.hdr-brand{font-family:'Barlow Condensed',sans-serif;font-size:16pt;font-weight:800;
+           color:var(--white);padding:9px 0;white-space:nowrap;}
+.hdr-brand span{color:var(--gold);}
+.hdr-phases{display:flex;gap:2px;flex:1;overflow-x:auto;padding:8px 0;}
+.hdr-phases::-webkit-scrollbar{display:none;}
+.ph-btn{font-family:'Barlow Condensed',sans-serif;font-size:7.5pt;font-weight:700;
+        letter-spacing:0.6px;text-transform:uppercase;padding:4px 9px;border:none;
+        background:rgba(0,200,150,0.06);color:rgba(255,255,255,0.4);cursor:pointer;
+        border-radius:2px;white-space:nowrap;transition:all 0.15s;border:1px solid transparent;}
+.ph-btn:hover{background:rgba(0,200,150,0.12);color:rgba(255,255,255,0.7);}
+.ph-btn.active{background:var(--teal);color:var(--dark);}
+.hdr-stats{display:flex;gap:14px;align-items:center;padding-left:8px;border-left:1px solid var(--border);}
+.hs{text-align:center;}
+.hs-n{font-family:'Barlow Condensed',sans-serif;font-size:14pt;font-weight:800;line-height:1;}
+.hs-l{font-size:5.5pt;color:var(--muted);letter-spacing:0.6px;text-transform:uppercase;}
+.hs.total .hs-n{color:var(--white);}
+.hs.done-s .hs-n{color:rgba(255,255,255,0.25);}
+.hs.cl .hs-n{color:var(--claude-c);}
+.hs.ma .hs-n{color:var(--manus-c);}
+.hs.hu .hs-n{color:var(--human-c);}
+.overall-pct{font-family:'Barlow Condensed',sans-serif;font-size:22pt;font-weight:800;
+             color:var(--teal);line-height:1;padding:0 6px;}
+/* Claudette toggle button */
+.claudette-toggle{display:flex;align-items:center;gap:7px;padding:6px 12px;
+                  background:rgba(212,165,87,0.12);border:1px solid rgba(212,165,87,0.3);
+                  border-radius:3px;cursor:pointer;transition:all 0.2s;white-space:nowrap;
+                  margin-left:4px;}
+.claudette-toggle:hover{background:rgba(212,165,87,0.2);}
+.claudette-toggle.active{background:rgba(212,165,87,0.18);border-color:var(--gold);}
+.ct-avatar{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#c8902a);
+           display:flex;align-items:center;justify-content:center;font-size:10pt;font-weight:800;
+           color:var(--dark);flex-shrink:0;}
+.ct-label{font-family:'Barlow Condensed',sans-serif;font-size:9pt;font-weight:700;color:var(--gold);}
+.ct-dot{width:7px;height:7px;border-radius:50%;background:#4aff90;flex-shrink:0;
+        box-shadow:0 0 6px #4aff90;}
+.ct-dot.offline{background:var(--muted);box-shadow:none;}
+
+/* ══ DASHBOARD PANEL ════════════════════════════════ */
+.dashboard{overflow-y:auto;height:100%;padding:12px 14px;flex:1 1 0;min-width:280px;overflow-x:hidden;}
+.dashboard::-webkit-scrollbar{width:4px;}
+.dashboard::-webkit-scrollbar-thumb{background:rgba(0,200,150,0.15);border-radius:2px;}
+
+/* filter bar */
+.filter-bar{display:flex;gap:4px;margin-bottom:10px;align-items:center;flex-wrap:wrap;}
+.fb-btn{font-size:7pt;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+        letter-spacing:0.8px;padding:3px 8px;border-radius:2px;
+        border:1px solid rgba(255,255,255,0.1);background:transparent;
+        color:rgba(255,255,255,0.4);cursor:pointer;transition:all 0.15s;}
+.fb-btn.fc.active{color:var(--claude-c);background:rgba(0,200,150,0.08);border-color:rgba(0,200,150,0.3);}
+.fb-btn.fm.active{color:var(--manus-c);background:rgba(212,165,87,0.08);border-color:rgba(212,165,87,0.3);}
+.fb-btn.fh.active{color:var(--human-c);background:rgba(122,184,245,0.08);border-color:rgba(122,184,245,0.3);}
+.fb-btn.fa.active{color:var(--white);background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.2);}
+.fb-sep{width:1px;height:16px;background:var(--border);margin:0 2px;}
+.reset-btn{font-size:7pt;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+           color:rgba(255,255,255,0.2);background:transparent;border:1px solid rgba(255,255,255,0.08);
+           padding:3px 8px;border-radius:2px;cursor:pointer;margin-left:auto;}
+.reset-btn:hover{color:var(--red);border-color:var(--red);}
+
+/* phase block */
+.phase-block{margin-bottom:8px;}
+.phase-hdr{display:flex;align-items:center;gap:8px;padding:6px 10px;
+           background:rgba(0,40,25,0.7);border-radius:3px;
+           border-left:3px solid var(--teal);cursor:pointer;
+           user-select:none;transition:background 0.15s;}
+.phase-hdr:hover{background:rgba(0,40,25,0.9);}
+.ph-num{font-family:'Barlow Condensed',sans-serif;font-size:7.5pt;font-weight:700;
+        color:var(--teal);letter-spacing:1px;text-transform:uppercase;white-space:nowrap;}
+.ph-title{font-family:'Barlow Condensed',sans-serif;font-size:12pt;font-weight:800;
+          color:var(--white);flex:1;line-height:1;}
+.ph-sub{font-size:7.5pt;color:var(--muted);font-weight:400;font-family:'Barlow',sans-serif;margin-left:4px;}
+.ph-prog{display:flex;align-items:center;gap:6px;min-width:120px;}
+.ph-bar-bg{flex:1;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;}
+.ph-bar-f{height:3px;background:var(--teal);border-radius:2px;transition:width 0.3s;}
+.ph-pct{font-family:'Barlow Condensed',sans-serif;font-size:8.5pt;font-weight:700;
+        color:var(--teal);min-width:28px;text-align:right;}
+.ph-arrow{color:var(--muted);font-size:8pt;transition:transform 0.2s;flex-shrink:0;}
+.ph-arrow.open{transform:rotate(90deg);}
+.phase-tasks{display:flex;flex-direction:column;gap:3px;padding:4px 0 0 0;}
+.phase-tasks.collapsed{display:none;}
+
+/* task card */
+.task-card{display:flex;border-radius:2px;overflow:hidden;
+           border:1px solid rgba(0,200,150,0.06);transition:border-color 0.15s;}
+.task-card:hover{border-color:rgba(0,200,150,0.16);}
+.task-card.done{opacity:0.4;}
+.task-card.done .tc-title{text-decoration:line-through;color:var(--muted);}
+.tc-lane{width:3px;flex-shrink:0;}
+.lane-claude .tc-lane{background:var(--claude-c);}
+.lane-manus .tc-lane{background:var(--manus-c);}
+.lane-human .tc-lane{background:var(--human-c);}
+.tc-inner{flex:1;background:rgba(0,30,18,0.65);padding:6px 10px;
+          display:flex;gap:8px;align-items:flex-start;}
+.tc-cb-wrap{padding-top:1px;flex-shrink:0;}
+.tc-cb{width:15px;height:15px;border-radius:2px;border:1.5px solid rgba(0,200,150,0.35);
+       background:transparent;cursor:pointer;appearance:none;-webkit-appearance:none;
+       position:relative;transition:all 0.15s;flex-shrink:0;}
+.tc-cb:checked{background:var(--claude-c);border-color:var(--claude-c);}
+.tc-cb:checked::after{content:'✓';position:absolute;font-size:8.5pt;font-weight:700;
+                       color:var(--dark);top:-1px;left:1px;}
+.lane-manus .tc-cb:checked{background:var(--manus-c);border-color:var(--manus-c);}
+.lane-human .tc-cb:checked{background:var(--human-c);border-color:var(--human-c);}
+.tc-body{flex:1;min-width:0;}
+.tc-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:1px;}
+.tc-title{font-family:'Barlow Condensed',sans-serif;font-size:10pt;font-weight:700;
+          color:var(--white);line-height:1.1;}
+.tc-badge{font-size:6pt;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
+          padding:1px 4px;border-radius:1px;flex-shrink:0;}
+.lane-claude .tc-badge{background:rgba(0,200,150,0.12);color:var(--claude-c);}
+.lane-manus .tc-badge{background:rgba(212,165,87,0.12);color:var(--manus-c);}
+.lane-human .tc-badge{background:rgba(122,184,245,0.12);color:var(--human-c);}
+.tc-prio{font-size:6pt;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
+         padding:1px 4px;border-radius:1px;}
+.prio-critical{background:rgba(200,64,64,0.18);color:#f08080;}
+.prio-high{background:rgba(212,128,32,0.15);color:var(--amber);}
+.tc-desc{font-size:7.5pt;color:rgba(255,255,255,0.45);line-height:1.35;margin-bottom:3px;}
+.manus-btn{font-family:'Barlow Condensed',sans-serif;font-size:7pt;font-weight:700;
+           letter-spacing:0.4px;color:var(--manus-c);background:rgba(212,165,87,0.08);
+           border:1px solid rgba(212,165,87,0.2);padding:2px 7px;border-radius:1px;
+           cursor:pointer;transition:all 0.15s;}
+.manus-btn:hover{background:rgba(212,165,87,0.16);}
+.prompt-block{display:none;margin-top:6px;background:rgba(0,8,4,0.9);
+              border:1px solid rgba(212,165,87,0.15);border-radius:2px;overflow:hidden;}
+.prompt-block.open{display:block;}
+.pb-head{background:rgba(212,165,87,0.08);padding:3px 8px;
+         display:flex;justify-content:space-between;align-items:center;}
+.pb-lbl{font-size:6.5pt;color:var(--manus-c);font-weight:600;letter-spacing:0.4px;text-transform:uppercase;}
+.copy-prompt-btn{font-family:'Barlow Condensed',sans-serif;font-size:7pt;font-weight:700;
+                 background:var(--manus-c);color:var(--dark);border:none;
+                 padding:2px 8px;border-radius:1px;cursor:pointer;}
+.copy-prompt-btn.copied{background:var(--teal);}
+.pb-text{font-family:'JetBrains Mono',monospace;font-size:6.8pt;color:rgba(255,210,130,0.75);
+         line-height:1.5;padding:8px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto;}
+.pb-output{padding:5px 8px;background:rgba(0,200,150,0.03);border-top:1px solid rgba(0,200,150,0.08);}
+.pbo-lbl{font-size:6pt;color:var(--teal);font-weight:600;letter-spacing:0.4px;text-transform:uppercase;margin-bottom:2px;}
+.pbo-text{font-size:7pt;color:rgba(255,255,255,0.4);line-height:1.35;}
+
+/* ══ CLAUDETTE PANEL ════════════════════════════════ */
+.claudette-panel{display:flex;flex-direction:column;height:100%;width:380px;min-width:220px;max-width:700px;flex-shrink:0;flex:none;
+                 border-left:1px solid rgba(212,165,87,0.15);background:var(--chat-bg);overflow:hidden;}
+
+
+.cl-header{background:rgba(0,15,8,0.95);padding:10px 14px;
+           border-bottom:1px solid rgba(212,165,87,0.15);flex-shrink:0;}
+.cl-avatar-row{display:flex;align-items:center;gap:10px;}
+.cl-avatar{width:34px;height:34px;border-radius:50%;
+           background:linear-gradient(135deg,#e8b860,#c8902a);
+           display:flex;align-items:center;justify-content:center;
+           font-family:'Barlow Condensed',sans-serif;font-size:14pt;font-weight:800;
+           color:var(--dark);flex-shrink:0;
+           box-shadow:0 0 14px rgba(212,165,87,0.3);}
+.cl-name{font-family:'Barlow Condensed',sans-serif;font-size:14pt;font-weight:800;color:var(--gold);}
+.cl-role{font-size:7.5pt;color:rgba(255,255,255,0.45);margin-top:1px;}
+.cl-status{margin-left:auto;display:flex;align-items:center;gap:5px;
+           font-size:7pt;color:rgba(255,255,255,0.4);}
+.status-dot{width:6px;height:6px;border-radius:50%;background:#4aff90;
+            box-shadow:0 0 5px #4aff90;}
+.status-dot.thinking{background:var(--gold);box-shadow:0 0 5px var(--gold);
+                      animation:pulse 1s infinite;}
+.status-dot.offline{background:var(--muted);box-shadow:none;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+/* API key setup */
+.api-setup{flex:1;display:flex;flex-direction:column;align-items:center;
+           justify-content:center;padding:24px;gap:12px;text-align:center;}
+.api-setup-icon{font-size:28pt;margin-bottom:4px;}
+.api-setup h3{font-family:'Barlow Condensed',sans-serif;font-size:14pt;font-weight:800;
+              color:var(--gold);}
+.api-setup p{font-size:8pt;color:rgba(255,255,255,0.5);line-height:1.5;max-width:280px;}
+.api-input{width:100%;padding:8px 10px;background:rgba(0,30,18,0.8);
+           border:1px solid rgba(212,165,87,0.3);border-radius:3px;
+           font-family:'JetBrains Mono',monospace;font-size:8pt;color:var(--white);
+           outline:none;}
+.api-input:focus{border-color:var(--gold);}
+.api-save-btn{width:100%;padding:8px;background:var(--gold);color:var(--dark);
+              font-family:'Barlow Condensed',sans-serif;font-size:11pt;font-weight:800;
+              border:none;border-radius:3px;cursor:pointer;transition:opacity 0.15s;}
+.api-save-btn:hover{opacity:0.88;}
+.api-note{font-size:6.5pt;color:rgba(255,255,255,0.25);line-height:1.4;}
+
+/* messages */
+.cl-messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0;}
+.cl-messages::-webkit-scrollbar{width:3px;}
+.cl-messages::-webkit-scrollbar-thumb{background:rgba(212,165,87,0.15);border-radius:2px;}
+
+.msg{display:flex;gap:8px;align-items:flex-start;animation:fadeUp 0.2s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.msg.user{flex-direction:row-reverse;}
+.msg-avatar{width:24px;height:24px;border-radius:50%;flex-shrink:0;display:flex;
+            align-items:center;justify-content:center;font-size:9pt;font-weight:700;}
+.msg-avatar.claudette{background:linear-gradient(135deg,#e8b860,#c8902a);color:var(--dark);}
+.msg-avatar.user{background:rgba(0,200,150,0.2);color:var(--teal);font-size:7.5pt;}
+.msg-bubble{max-width:88%;padding:8px 11px;border-radius:3px;line-height:1.5;font-size:8.5pt;}
+.msg.claudette .msg-bubble{background:rgba(212,165,87,0.08);border:1px solid rgba(212,165,87,0.12);
+                            color:rgba(255,255,255,0.88);border-top-left-radius:0;}
+.msg.user .msg-bubble{background:rgba(0,200,150,0.1);border:1px solid rgba(0,200,150,0.15);
+                       color:rgba(255,255,255,0.88);border-top-right-radius:0;}
+.msg-bubble p{margin-bottom:4px;}
+.msg-bubble p:last-child{margin-bottom:0;}
+.msg-bubble strong{color:var(--white);font-weight:600;}
+.msg-bubble em{color:var(--teal);font-style:normal;}
+
+/* typing indicator */
+.typing-dots{display:flex;gap:3px;padding:4px 0;}
+.typing-dots span{width:5px;height:5px;border-radius:50%;background:rgba(212,165,87,0.5);
+                  animation:typing 1.2s infinite;}
+.typing-dots span:nth-child(2){animation-delay:0.2s;}
+.typing-dots span:nth-child(3){animation-delay:0.4s;}
+@keyframes typing{0%,60%,100%{transform:translateY(0);}30%{transform:translateY(-4px);}}
+
+/* input area */
+.cl-input-area{border-top:1px solid rgba(212,165,87,0.1);padding:10px 12px;
+               background:rgba(0,10,6,0.8);flex-shrink:0;}
+.cl-input-row{display:flex;gap:8px;align-items:flex-end;}
+.cl-textarea{flex:1;background:rgba(0,30,18,0.8);border:1px solid rgba(212,165,87,0.2);
+             border-radius:3px;padding:8px 10px;font-family:'Barlow',sans-serif;font-size:8.5pt;
+             color:var(--white);resize:none;outline:none;line-height:1.4;
+             max-height:100px;min-height:36px;transition:border-color 0.15s;}
+.cl-textarea:focus{border-color:rgba(212,165,87,0.45);}
+.cl-textarea::placeholder{color:rgba(255,255,255,0.25);}
+.cl-send{width:34px;height:34px;border-radius:3px;background:var(--gold);
+         border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+         transition:opacity 0.15s;flex-shrink:0;}
+.cl-send:hover{opacity:0.85;}
+.cl-send:disabled{opacity:0.3;cursor:not-allowed;}
+.cl-send svg{width:14px;height:14px;fill:var(--dark);}
+.cl-hint{font-size:6.5pt;color:rgba(255,255,255,0.2);margin-top:4px;text-align:right;}
+.api-change{font-size:7pt;color:rgba(212,165,87,0.35);cursor:pointer;text-align:center;
+            padding-top:6px;border-top:1px solid rgba(212,165,87,0.06);margin-top:4px;}
+.api-change:hover{color:var(--manus-c);}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ══ HEADER ══════════════════════════════════════ -->
+<div class="hdr">
+  <div class="hdr-brand">Proteus <span>× SA</span></div>
+  <div class="hdr-phases" id="phaseButtons"></div>
+  <div class="hdr-stats">
+    <div class="hs total"><div class="hs-n" id="sTotal">0</div><div class="hs-l">Tasks</div></div>
+    <div class="hs done-s"><div class="hs-n" id="sDone">0</div><div class="hs-l">Done</div></div>
+    <div class="hs cl"><div class="hs-n" id="sClaude">0</div><div class="hs-l">Claude</div></div>
+    <div class="hs ma"><div class="hs-n" id="sManus">0</div><div class="hs-l">Manus</div></div>
+    <div class="hs hu"><div class="hs-n" id="sHuman">0</div><div class="hs-l">Human</div></div>
+    <div class="overall-pct" id="overallPct">0%</div>
+  </div>
+  <div class="claudette-toggle active" id="claudetteToggle" onclick="toggleClaudette()">
+    <div class="ct-avatar">C</div>
+    <div class="ct-label">Claudette</div>
+    <div class="ct-dot" id="ctDot"></div>
+  </div>
+</div>
+
+<!-- ══ MAIN CONTENT ══════════════════════════════ -->
+<div class="content" id="content">
+
+  <!-- DASHBOARD -->
+  <div class="dashboard" id="dashboard">
+    <div class="filter-bar">
+      <button class="fb-btn fa active" onclick="setFilter('all',this)">ALL</button>
+      <button class="fb-btn fc" onclick="setFilter('claude',this)">CLAUDE</button>
+      <button class="fb-btn fm" onclick="setFilter('manus',this)">MANUS</button>
+      <button class="fb-btn fh" onclick="setFilter('human',this)">HUMAN</button>
+      <div class="fb-sep"></div>
+      <button class="reset-btn" onclick="resetAll()">Reset</button>
+    </div>
+    <div id="taskList"></div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- CLAUDETTE -->
+  <div class="claudette-panel" id="claudettePanel">
+    <div class="cl-header">
+      <div class="cl-avatar-row">
+        <div class="cl-avatar">C</div>
+        <div>
+          <div class="cl-name">Claudette</div>
+          <div class="cl-role">Project Coordinator · Proteus × SA</div>
+        </div>
+        <div class="cl-status">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- API setup screen -->
+    <div class="api-setup" id="apiSetup">
+      <div class="api-setup-icon">🔑</div>
+      <h3>Activate Claudette</h3>
+      <p>Claudette needs your Anthropic API key to come to life. It's stored only in your browser — never sent anywhere except the Anthropic API.</p>
+      <input class="api-input" id="apiKeyInput" type="password" placeholder="sk-ant-api03-...">
+      <button class="api-save-btn" onclick="saveApiKey()">Activate Claudette</button>
+      <div class="api-note">Your key is stored in localStorage. Get yours at console.anthropic.com</div>
+      <div style="margin-top:18px;border-top:1px solid rgba(212,165,87,0.15);padding-top:14px;width:100%;">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-size:8pt;font-weight:700;letter-spacing:1px;color:rgba(255,255,255,0.4);margin-bottom:6px;">GITHUB TOKEN <span style="font-weight:400;font-size:7pt;color:var(--muted);">— live task sync</span></div>
+        <input class="api-input" id="ghTokenInput" type="password" placeholder="ghp_..." style="margin-bottom:6px;">
+        <button class="api-save-btn" onclick="saveGhToken()" style="background:rgba(212,165,87,0.15);color:var(--gold);border:1px solid rgba(212,165,87,0.3);">Connect GitHub</button>
+        <div id="gistStatus" style="font-size:7pt;color:var(--muted);margin-top:5px;text-align:center;min-height:14px;"></div>
+      </div>
+    </div>
+
+    <!-- Chat interface -->
+    <div class="cl-messages" id="clMessages" style="display:none;"></div>
+    <div class="cl-input-area" id="clInputArea" style="display:none;">
+      <div class="cl-input-row">
+        <textarea class="cl-textarea" id="clInput" rows="1"
+          placeholder="Talk to Claudette..." onkeydown="handleKey(event)"
+          oninput="autoGrow(this)"></textarea>
+        <button class="cl-send" id="sendBtn" onclick="sendMessage()">
+          <svg viewBox="0 0 16 16"><path d="M2 8l12-6-5 6 5 6z"/></svg>
+        </button>
+      </div>
+      <div class="cl-hint">Enter to send · Shift+Enter for new line</div>
+      <div class="api-change" onclick="changeApiKey()">Change API key</div>
+      <div class="api-change" onclick="clearMemory()" style="color:rgba(255,100,100,.3);">Clear session memory</div>
+      <div class="api-change" onclick="showGithubSetup()" id="ghLink" style="color:rgba(212,165,87,0.4);">Connect GitHub sync</div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// TASK DATA
+// ═══════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════
+
+const GIST_INITIAL_CONTENT = `// PROTEUS x SA — CLAUDETTE TASK DATA
+// Updated by Claude. Do not edit manually.
+const GIST_VERSION = 1;
+const GIST_PHASES = [
+  {id:0,title:'Foundation',sub:'Core IP and document suite'},
+  {id:1,title:'Build Completion',sub:'All platform documents and schemas'},
+  {id:2,title:'Exchange BD',sub:'Partnership outreach and integration'},
+  {id:3,title:'Fundraising',sub:'SAFT, investors, seed round'},
+  {id:4,title:'Legal & Regulatory',sub:'Incorporation, licensing, compliance'},
+  {id:5,title:'Marketing & Launch',sub:'Press, community, launch event'},
+  {id:6,title:'Technical Deployment',sub:'Audit, testnet, mainnet'},
+];
+const GIST_TASKS = [
+  // Phase 0
+  {id:'p0c1',phase:0,lane:'claude',prio:'critical',title:'Patent Bundle AMD1–10',desc:'40 claims across 11 documents. USPTO provisional filed.',done:true},
+  {id:'p0c2',phase:0,lane:'claude',prio:'critical',title:'Mainstream Adoption Case v2',desc:'6-barrier framework, 5-segment TAM, Beyond Crypto section, AMD9–10 incorporated.',done:true},
+  {id:'p0c3',phase:0,lane:'claude',prio:'critical',title:'Pitch Deck A — PRTS Token v2',desc:'Founder story, full protection stack, Guarantee Pool, neutral infrastructure moat, institutional horizon.',done:true},
+  {id:'p0c4',phase:0,lane:'claude',prio:'critical',title:'Pitch Deck B — SA Platform v2',desc:'SA equity seed round framing. Phase 1→2→3 roadmap.',done:true},
+  {id:'p0c5',phase:0,lane:'claude',prio:'high',title:'Exchange Partnership One-Pager v3',desc:'Rebuilt HTML. 5 sections: Why Partner, Guarantee table, Neutral third party, Steps, Closing.',done:true},
+  {id:'p0c6',phase:0,lane:'claude',prio:'high',title:'Guarantee Product Specification v1',desc:'Coverage matrix, 3 delivery models, pool sizing, insurance partners, moral hazard controls.',done:true},
+  {id:'p0c7',phase:0,lane:'claude',prio:'high',title:'Compound Advantage Narrative v1',desc:'Four-pillar framework. Why pillars multiply. Audience table. Beyond Crypto section.',done:true},
+  {id:'p0c8',phase:0,lane:'claude',prio:'high',title:'Global Stack Diagram v1',desc:'A3 landscape HTML. Six layers. All components with patent claim references.',done:true},
+  {id:'p0c9',phase:0,lane:'claude',prio:'high',title:'Seven Sequence Diagrams v1',desc:'Paste-ready mermaid.live code. All 7 key event flows.',done:true},
+  {id:'p0h1',phase:0,lane:'human',prio:'critical',title:'Email all patent documents to self',desc:'Prior art record. Every amendment. All supporting documents. Before any public disclosure.'},
+  {id:'p0h2',phase:0,lane:'human',prio:'critical',title:'Engage patent attorney',desc:'Brief attorney on full 40-claim bundle. Arrange prosecution filing. Confirm micro-entity status.'},
+  // Phase 1
+  {id:'p1c1',phase:1,lane:'claude',prio:'critical',title:'Component Specification Sheets',desc:'One technical spec per module: KYC Hub, Sentinel, Account Guardian, Transfer Orchestration, Safe Transfer, Risk Profile, Guarantee Pool, Emulation Engine, Reversion Module.'},
+  {id:'p1c2',phase:1,lane:'claude',prio:'high',title:'Whitepaper — PRTS Token (update)',desc:'Incorporate AMD4–10. Add Beyond Crypto section. Add regulated investment product pathway.'},
+  {id:'p1c3',phase:1,lane:'claude',prio:'high',title:'Whitepaper — SA Platform (update)',desc:'Same updates as PRTS whitepaper. SA-specific framing.'},
+  {id:'p1c4',phase:1,lane:'claude',prio:'high',title:'Business Plan (update)',desc:'Phase 3 regulated product pathway. Five-segment TAM. Revenue model update.'},
+  {id:'p1c5',phase:1,lane:'claude',prio:'high',title:'Tokenomics Document',desc:'PRTS supply, distribution, vesting, fee flow, DefaultProteus yield mechanics, pool allocation.'},
+  {id:'p1c6',phase:1,lane:'claude',prio:'medium',title:'Demo Animation Script and Storyboard',desc:'Scene-by-scene script for cinematic platform explainer. Suitable for animation studio handoff.'},
+  {id:'p1c7',phase:1,lane:'claude',prio:'medium',title:'Privacy Policy and Terms of Service',desc:'Platform ToS, privacy policy, KYC data handling. Prepared for attorney review.'},
+  {id:'p1c8',phase:1,lane:'claude',prio:'medium',title:'AML/KYC Policy Documentation',desc:'Formal AML/KYC policy for regulatory submission and exchange BD conversations.'},
+  {id:'p1m1',phase:1,lane:'manus',prio:'high',title:'Competitor Landscape Research',desc:'Full analysis: CEX aggregators, DeFi identity, crypto insurance, yield products. 5 categories.',
+   prompt:\`TASK: Comprehensive Competitor Landscape Research for Sense Arbitrage / Proteus Mime Coin
+
+You are researching the competitive landscape for a cryptocurrency infrastructure platform with four core pillars:
+1. KYC Hub — single reusable identity credential accepted across 230+ exchanges
+2. Dual yield — SA participant yield (arbitrage-based) + PRTS token fee distribution
+3. Full protection stack — Sentinel threat monitoring, Account Guardian, Safe Transfer, on-chain Guarantee Pool
+4. Neutral infrastructure position — no exchange affiliation, operates cross-platform
+
+RESEARCH SCOPE — Compile detailed profiles for each category:
+
+A) KYC/IDENTITY AGGREGATORS
+Research: Fractal ID, Synaps, Blockpass, Civic, Ontology, Worldcoin
+For each: exchange coverage count, credential portability, on-chain vs off-chain, pricing, weaknesses
+
+B) EXCHANGE AGGREGATORS / MULTI-VENUE TERMINALS
+Research: Shrimpy, 3Commas, Cryptohopper, Bitsgap, Coinrule, Vestinda
+For each: connected exchanges, yield offering (Y/N), protection offering (Y/N), identity solution (Y/N), pricing
+
+C) CRYPTO YIELD PRODUCTS (post-2022)
+Research: Maple Finance, Goldfinch, Ondo Finance, Mountain Protocol, Superstate
+For each: yield source, principal protection (Y/N), KYC requirement, regulatory status
+
+D) CRYPTO INSURANCE/PROTECTION PROTOCOLS
+Research: Nexus Mutual, Etherisc, InsurAce, Neptune Mutual, Sherlock
+For each: coverage categories, trigger mechanism, payout time, retail accessible (Y/N), exchange insolvency covered (Y/N)
+
+E) EXCHANGE SAFETY FUNDS
+Research: Binance SAFU, OKX insurance fund, Bybit insurance fund
+For each: fund size, coverage scope, independence from exchange operator
+
+OUTPUT: One section per category. Comparison table. Explicit gap analysis per category — what none of competitors offer that SA/Proteus does. Executive summary with single most important competitive insight per category.\`,
+   expected:'Structured competitor analysis. 5 category sections. Comparison tables. Gap analysis. ~15–25 pages.'},
+  {id:'p1m2',phase:1,lane:'manus',prio:'high',title:'Exchange API Capability Database',desc:'Capabilities of top 100 exchanges — withdrawal API, deposit address API, rate limits, BD contacts.',
+   prompt:\`TASK: Exchange API Capability Database — Top 100 Exchanges
+
+Build a comprehensive database of exchange API capabilities relevant to Sense Arbitrage integration.
+
+CONTEXT: SA connects to exchanges via API for: deposit address retrieval, withdrawal execution, balance monitoring, order placement, and KYC credential acceptance.
+
+For top 100 exchanges by volume (CoinGecko rankings):
+
+TIER 1 (Top 20): Full profile
+- Exchange name, headquarters, regulatory status
+- Withdrawal API: available (Y/N), auth method, rate limits
+- Deposit address API: available (Y/N), address rotation policy, memo requirements
+- Balance API: real-time (Y/N)
+- Order placement API: available (Y/N)
+- KYC tier for API access
+- BD/partnerships contact
+- Estimated daily volume (USD)
+
+TIER 2 (21–100): Summary profile
+- Name, jurisdiction, API availability per category, BD contact if findable, volume
+
+OUTPUT: CSV-compatible data. Prioritisation ranking: top 30 exchanges to approach first. Red flags: API reliability issues or regulatory problems.\`,
+   expected:'100-exchange database. Tier 1 full detail, Tier 2 summary. Priority BD ranking. Red flag list.'},
+  {id:'p1m3',phase:1,lane:'manus',prio:'medium',title:'Patent Prior Art Search',desc:'USPTO and international patent search for claims similar to all 6 key claim concepts in AMD1–10.',
+   prompt:\`TASK: Prior Art Search — Proteus Mime Coin Patent Bundle
+
+Conduct a comprehensive prior art search for the following patent claim concepts. Goal: identify prior art that could be cited against our claims during USPTO prosecution so we can prepare responses.
+
+DOCKET: PRTS-PROV-2026-001 and Amendments 1–10
+
+CLAIM CONCEPTS TO SEARCH:
+
+1. ERC-20 TOKEN STATE MACHINE
+"multi-state ERC-20 token", "shape-shifting cryptocurrency token", "emulation token cryptocurrency", "calldata-triggered token state"
+
+2. CROSS-EXCHANGE ARBITRAGE WITH SINGLE TOKEN POSITION
+"single token multi-exchange arbitrage", "inventory-free cryptocurrency arbitrage", "emulated asset cryptocurrency trading"
+
+3. REUSABLE KYC CREDENTIAL ON BLOCKCHAIN
+"soul-bound KYC credential blockchain", "portable cryptocurrency identity verification", "cross-platform identity credential DeFi"
+
+4. AUTOMATED THREAT DETECTION AND PROTECTIVE RESPONSE
+"automated cryptocurrency exchange threat detection", "smart contract autonomous fund withdrawal", "exchange insolvency detection cryptocurrency"
+
+5. ON-CHAIN GUARANTEE POOL CRYPTOCURRENCY
+"on-chain cryptocurrency guarantee pool", "autonomous cryptocurrency compensation smart contract", "endogenous trigger cryptocurrency insurance"
+
+6. NEUTRAL THIRD-PARTY CROSS-PLATFORM MONITORING
+"neutral cryptocurrency infrastructure provider", "cross-exchange monitoring neutral party"
+
+SEARCH: USPTO (patents.google.com), EPO, WIPO, Google Scholar, relevant DeFi protocol whitepapers
+
+OUTPUT: Per concept: list of relevant patents/papers with title, filing date, claim summary. Traffic light rating: RED (close), AMBER (tangential), GREEN (not relevant). Executive summary of exposure per concept. Recommended claim language modifications.\`,
+   expected:'Prior art report. Results per concept. Traffic light ratings. Executive summary. Patent list for attorney.'},
+  {id:'p1m4',phase:1,lane:'manus',prio:'medium',title:'Parametric Insurance Provider Research',desc:'Deep research on Nexus Mutual, Etherisc, InsurAce, Lloyd\\'s crypto desk, Convex — terms, capacity, contact routes.',
+   prompt:\`TASK: Parametric Insurance Provider Research
+
+Research these providers for parametric insurance capability to supplement the SA Guarantee Pool.
+
+CONTEXT: We need a parametric policy triggered by our Sentinel Tier 3 event classification output. Platform is policyholder, participants are beneficiaries. Premium from protocol fees.
+
+RESEARCH FOR EACH:
+
+1. NEXUS MUTUAL — exchange cover products, maximum capacity, claims history, custom parametric capability, contact for partnerships
+2. ETHERISC — DIP protocol, crypto-specific covers, parametric trigger customisability, API capability, regulatory status, contact
+3. INSUREACE — exchange custody covers, maximum capacity per policy, contact
+4. LLOYD'S OF LONDON CRYPTO SYNDICATES — which syndicates write crypto risk (Atrium, Brit, Beazley), parametric crypto cover history, minimum premium, how to approach
+5. CONVEX INSURANCE — products, institutional vs retail, partnership capability, contact
+
+OUTPUT: Detailed profile per provider. Comparison table across standardised dimensions. Recommended approach sequence. Key questions to ask in first conversation. Regulatory/structural barriers to our parametric trigger model.\`,
+   expected:'5 provider profiles. Comparison table. Approach sequence. Key questions per provider. Barrier assessment.'},
+  {id:'p1h1',phase:1,lane:'human',prio:'critical',title:'Brief and onboard CTO',desc:'Full architecture briefing. Terminal v33 completion roadmap. Testnet deployment plan. Component Spec Sheets as technical reference.'},
+  {id:'p1h2',phase:1,lane:'human',prio:'high',title:'Commission demo animation',desc:'Brief animation studio using Claude-produced script and storyboard. Primary marketing asset.'},
+  {id:'p1h3',phase:1,lane:'human',prio:'high',title:'Attorney review — SAFT, ToS, KYC Framework',desc:'Do not use any of these before attorney sign-off. Engage crypto-specialist attorney.'},
+  // Phase 2
+  {id:'p2c1',phase:2,lane:'claude',prio:'critical',title:'Exchange BD Outreach Email Templates',desc:'Cold, warm follow-up, post-meeting summary. Commercial case only — no grand framing in BD materials.'},
+  {id:'p2c2',phase:2,lane:'claude',prio:'high',title:'Exchange Technical Integration FAQ',desc:'Q&A for exchange technical teams. API call patterns, data storage, authentication, what SA accesses.'},
+  {id:'p2c3',phase:2,lane:'claude',prio:'high',title:'Exchange BD Presentation Deck',desc:'Separate from investor decks. Commercial case only. Guarantee architecture. KYC Hub integration.'},
+  {id:'p2c4',phase:2,lane:'claude',prio:'medium',title:'Partnership Term Sheet Template',desc:'Non-binding term sheet. API access scope, KYC Hub acceptance, co-promotion terms. Attorney review before use.'},
+  {id:'p2m1',phase:2,lane:'manus',prio:'critical',title:'Exchange BD Contact Database',desc:'BD/partnerships contacts at top 50 exchanges. LinkedIn, email, intro routes, priority scoring.',
+   prompt:\`TASK: Exchange Business Development Contact Research — Top 50 Exchanges
+
+Build a BD outreach database for Sense Arbitrage exchange partnerships.
+
+CONTEXT: SA is neutral infrastructure (not a competitor to exchanges). Providing: cross-platform KYC, Sentinel protection monitoring, Transfer Orchestration, Guarantee Pool.
+
+FOR EACH OF TOP 50 EXCHANGES BY VOLUME (CoinGecko):
+1. BD/Partnerships contact name (LinkedIn preferred)
+2. BD/Partnerships email or contact route
+3. Head of Listings/Partnerships on LinkedIn
+4. Formal partner programme? (Y/N)
+5. Estimated daily volume (USD)
+6. Current infrastructure partnerships
+7. Regulatory status (key jurisdictions)
+8. Known KYC provider
+9. Recent news (last 12 months)
+
+PRIORITISATION SCORE for each:
+- Volume rank
+- Partnership openness
+- Jurisdiction alignment (UAE, Singapore, UK, EU = higher)
+- No major regulatory red flags
+- No ownership conflict (not owned by an SA competitor)
+
+OUTPUT: Main database table (50 exchanges, all fields). Top 15 priority list with scores and rationale. Contact approach notes per top 15. Red flags list.\`,
+   expected:'50-exchange contact database. Top 15 priority list with scores. Approach notes. Red flag list.'},
+  {id:'p2m2',phase:2,lane:'manus',prio:'high',title:'Exchange Regulatory Status Research',desc:'Top 30 exchanges: precise licensing status per jurisdiction for KYC Hub compliance architecture.',
+   prompt:\`TASK: Exchange Regulatory Licensing Status — Top 30 Exchanges
+
+For top 30 exchanges by volume, research current regulatory licensing status across key jurisdictions.
+
+FOR EACH EXCHANGE — note Licensed/Registered/Operating without licence/Blocked/Unknown for:
+- United States (FinCEN MSB, state BitLicenses)
+- United Kingdom (FCA registration)
+- European Union (MiCA / VASP registration)
+- United Arab Emirates (VARA, ADGM, DIFC)
+- Singapore (MAS Payment Services Act)
+- Switzerland (FINMA)
+- Japan (FSA)
+- Australia (AUSTRAC)
+
+Also: any major regulatory actions/fines/investigations last 24 months. Publicly stated compliance posture.
+
+PRIORITISATION: Rank top 30 by "regulatory alignment score" — exchanges with UAE/Singapore/UK licences score highest, no major ongoing actions, pro-compliance posture.
+
+OUTPUT: 30-exchange × jurisdiction matrix. Alignment scores and rank. Regulatory action notes. Top 10 by alignment (our priority BD targets).\`,
+   expected:'30-exchange regulatory matrix. Alignment scores. Top 10 compliance-prioritised targets. Action notes.'},
+  {id:'p2h1',phase:2,lane:'human',prio:'critical',title:'Initial exchange BD outreach — Tier 1',desc:'First contact to top 5 priority exchanges. Use Claude-produced email templates. Log all responses.'},
+  {id:'p2h2',phase:2,lane:'human',prio:'critical',title:'Exchange BD calls — Tier 1',desc:'Pitch from commercial one-pager only. No grand framing. Do not discuss the leverage strategy.'},
+  {id:'p2h3',phase:2,lane:'human',prio:'high',title:'Expand outreach — Tier 2 (exchanges 6–20)',desc:'Second wave using Manus contact database. UAE/Singapore regulated exchanges prioritised.'},
+  {id:'p2h4',phase:2,lane:'human',prio:'high',title:'API access agreements — first 5 exchanges',desc:'Attorney review before signing. Execute with first willing partners.'},
+  // Phase 3
+  {id:'p3c1',phase:3,lane:'claude',prio:'critical',title:'Financial Model and Revenue Projections',desc:'5-year model. Three scenarios. Fee flow projections. Pool sizing trajectory. PRTS yield schedule.'},
+  {id:'p3c2',phase:3,lane:'claude',prio:'critical',title:'SAFT Final Draft (post attorney review)',desc:'NOT to be circulated before attorney sign-off. Token terms, vesting, rights, conditions.'},
+  {id:'p3c3',phase:3,lane:'claude',prio:'high',title:'Investor Due Diligence Pack',desc:'Assembly of all investor materials: patent bundle, adoption case, decks, financial model, tokenomics, legal opinion.'},
+  {id:'p3c4',phase:3,lane:'claude',prio:'high',title:'Investor FAQ Document',desc:'Anticipated objections and answers. Technical, commercial, regulatory, competitive, team.'},
+  {id:'p3c5',phase:3,lane:'claude',prio:'medium',title:'YC Application Draft',desc:'Y Combinator application. Lead with problem/solution. Falsifiable mainstream adoption claims. Compound Advantage framing.'},
+  {id:'p3m1',phase:3,lane:'manus',prio:'critical',title:'Investor Target Database',desc:'75+ investor profiles: crypto VCs, fintech VCs, strategic investors, angels, family offices.',
+   prompt:\`TASK: Investor Target Database — Crypto Infrastructure / DeFi / Fintech
+
+Build a comprehensive investor outreach database for Sense Arbitrage — neutral cryptocurrency infrastructure platform.
+
+A) CRYPTO-NATIVE VCs (30 firms)
+Include: a16z Crypto, Paradigm, Multicoin Capital, Pantera, DCG, Coinbase Ventures, Binance Labs, OKX Ventures, Animoca, Delphi Digital, Robot Ventures, Placeholder, Electric Capital, Dragonfly, Greenfield Capital, 1kx, Alliance DAO, Hack VC, Variant Fund, Castle Island
+For each: investment thesis, recent infra/identity/protection portfolio, check size range, lead (Y/N), contact
+
+B) FINTECH/INSTITUTIONAL VCs (15 firms)
+Include: a16z (non-crypto), Sequoia, Ribbit Capital, QED, Accel, Index Ventures, Balderton
+For each: crypto portfolio exposure, fintech thesis fit, check size, contact
+
+C) STRATEGIC INVESTORS (10 entities)
+Payment networks, financial institutions with crypto arms, major exchange strategic arms
+For each: strategic rationale for neutral infrastructure investment, known crypto appetite, contact
+
+D) ANGEL INVESTORS (20 individuals)
+Prominent crypto founders/operators who angel invest in infrastructure
+For each: investment focus, check size, LinkedIn
+
+E) FAMILY OFFICES (10)
+Crypto-forward family offices in UAE, Singapore, Switzerland
+For each: known crypto exposure, appetite, contact
+
+OUTPUT: Database per category. Top 20 overall priority with rationale. Warm intro mapping. Approach sequence. YC compatibility note (have they funded comparable crypto infrastructure?).\`,
+   expected:'75+ investor profiles. Top 20 priority list. Warm intro mapping. Approach sequence. YC note.'},
+  {id:'p3m2',phase:3,lane:'manus',prio:'high',title:'Comparable Valuations Research',desc:'Fundraising rounds for comparable crypto infrastructure companies to inform SAFT and equity pricing.',
+   prompt:\`TASK: Comparable Valuations Research — Crypto Infrastructure Fundraising
+
+Research recent fundraising rounds for companies comparable to Sense Arbitrage.
+
+A) CRYPTO IDENTITY/KYC INFRASTRUCTURE
+Fractal ID, Synaps, Blockpass, Civic, Worldcoin, Spruce ID
+For each: total raised, latest round, valuation, investor names, date
+
+B) CRYPTO YIELD PRODUCTS / ASSET MANAGEMENT
+Ondo Finance, Maple Finance, Goldfinch, Mountain Protocol, Superstate, Centrifuge
+For each: total raised, latest round, valuation, TVL at raise, revenue at raise
+
+C) CRYPTO PROTECTION / INSURANCE
+Nexus Mutual, Etherisc, Neptune Mutual, InsurAce, Sherlock
+For each: total raised, token market cap, TVL, protocol revenue
+
+D) CROSS-EXCHANGE INFRASTRUCTURE / AGGREGATORS
+Cede Labs, Shrimpy, 3Commas, Nansen, Chainalysis
+For each: total raised, valuation, ARR if disclosed
+
+OUTPUT: Comparable table sorted by recency. Valuation multiples where revenue/TVL known. Recommended valuation range for SA seed round. Recommended PRTS SAFT token valuation range. Market context: VC appetite for crypto infrastructure in 2025–2026.\`,
+   expected:'Comparable database. Valuation multiples. Recommended SA seed round range. PRTS SAFT range recommendation.'},
+  {id:'p3h1',phase:3,lane:'human',prio:'critical',title:'Attorney finalise SAFT',desc:'Do not circulate to investors before attorney sign-off. Confirm accredited investor restrictions per jurisdiction.'},
+  {id:'p3h2',phase:3,lane:'human',prio:'critical',title:'YC application submission',desc:'Submit via YC portal. Attach Mainstream Adoption Case, Pitch Deck, demo video (if available).'},
+  {id:'p3h3',phase:3,lane:'human',prio:'critical',title:'Investor pitch meetings — Tier 1',desc:'Top 5 crypto VCs from Manus database. Know which deck for which audience (A vs B).'},
+  {id:'p3h4',phase:3,lane:'human',prio:'high',title:'SAFT signing — first investors',desc:'Execute with first committed investors. Attorney present for first close.'},
+  // Phase 4
+  {id:'p4c1',phase:4,lane:'claude',prio:'critical',title:'Regulatory Submission Documents',desc:'VASP registration applications for UAE VARA, Singapore MAS, UK FCA.'},
+  {id:'p4m1',phase:4,lane:'manus',prio:'critical',title:'Corporate Structure Research',desc:'Optimal jurisdiction for entity incorporation given platform architecture and regulated product pathway.',
+   prompt:\`TASK: Corporate Structure Research for Crypto Infrastructure Platform
+
+Research optimal corporate structure for Sense Arbitrage — neutral cryptocurrency infrastructure (cross-platform KYC, monitoring, protection, yield distribution).
+
+PLATFORM ACTIVITIES: KYC Hub (identity attestation across exchanges), Sentinel (monitoring + autonomous withdrawals), Guarantee Pool (smart contract compensation reserve), Transfer Orchestration (API-driven fund transfers), Yield distribution.
+
+FOUNDER: UK-based. Planned regulated product pathway (future).
+
+A) JURISDICTION COMPARISON: UAE (ADGM/DIFC/Mainland), Singapore, Switzerland (Zug), UK, Cayman, BVI
+For each: crypto licensing requirements, tax treatment of token issuance (SAFT), fee income tax, IP holding suitability, banking access, Guarantee Pool regulatory characterisation, investor credibility (YC/a16z friendly?), incorporation timeline
+
+B) STRUCTURE OPTIONS: Single entity vs holding+operating, Foundation model, DAO LLC, Cayman+Singapore/UAE
+Recommend optimal structure for SA's profile.
+
+C) BANKING ACCESS: UAE (ADCB, Emirates NBD, Mashreq, FAB), Singapore (DBS, OCBC, UOB), UK, crypto-native banks (Sygnum, SEBA, BCB Group)
+
+OUTPUT: Jurisdiction comparison table. Recommended structure with rationale. Banking approach per jurisdiction. Timeline and cost estimate. Law firm recommendations per jurisdiction.\`,
+   expected:'Jurisdiction comparison table. Recommended structure. Banking approach. Timeline/cost. Law firm recommendations.'},
+  {id:'p4m2',phase:4,lane:'manus',prio:'high',title:'VASP Registration Requirements Research',desc:'Precise licensing requirements for UAE, Singapore, UK, Switzerland across all platform activities.',
+   prompt:\`TASK: VASP/CASP Registration Requirements — Priority Jurisdictions
+
+Research precise regulatory requirements for operating a cryptocurrency infrastructure platform across four jurisdictions.
+
+PLATFORM ACTIVITIES: KYC Hub (identity attestation), Sentinel (monitoring + autonomous withdrawals on behalf of participants), Guarantee Pool (smart contract reserve paying compensation), Transfer Orchestration (executing fund transfers between exchanges), Yield distribution.
+
+FOR EACH JURISDICTION:
+
+A) UAE (VARA + ADGM + DIFC): Licence required? Which category? Application requirements, timeline, fees. Recent changes. Recommended UAE crypto law firm.
+
+B) SINGAPORE (MAS): Payment Services Act classification. MAS sandbox suitability. Application requirements and timeline. Recommended firm.
+
+C) UK (FCA): Crypto asset registration vs full authorisation. Does Guarantee Pool require insurance authorisation? Does yield require investment authorisation? Financial Promotions Order implications. Recommended firm.
+
+D) SWITZERLAND (FINMA): DeFi infrastructure guidance. Guarantee Pool insurance licence question. SRO membership. Recommended firm.
+
+OUTPUT: Licence requirement matrix (activity × jurisdiction). Timeline comparison. Key risk flags. Law firm recommendations per jurisdiction.\`,
+   expected:'Licence matrix. Per-jurisdiction analysis. Timeline comparison. Risk flags. Law firm recommendations.'},
+  {id:'p4h1',phase:4,lane:'human',prio:'critical',title:'Incorporate primary entity',desc:'UAE or Singapore based on attorney and Manus research recommendation. Engage specialist crypto law firm.'},
+  {id:'p4h2',phase:4,lane:'human',prio:'critical',title:'Open corporate banking',desc:'Crypto-friendly bank in incorporation jurisdiction. Sygnum, SEBA, or tier 1 local bank with crypto desk.'},
+  {id:'p4h3',phase:4,lane:'human',prio:'critical',title:'File formal patent prosecution',desc:'Attorney converts provisional to full application. 40 claims. Consider PCT for international protection.'},
+  {id:'p4h4',phase:4,lane:'human',prio:'high',title:'VASP registration applications',desc:'Submit in UAE (primary launch jurisdiction). Engage local regulatory counsel.'},
+  {id:'p4h5',phase:4,lane:'human',prio:'high',title:'Hire compliance officer',desc:'AML/KYC compliance officer required before launch. Full-time or fractional. Must be jurisdictionally qualified.'},
+  // Phase 5
+  {id:'p5c1',phase:5,lane:'claude',prio:'critical',title:'Launch Event Narrative and Script',desc:'Narrative arc: what crypto has cost people → why → architecture that changes it → proof. Founder story as emotional centre.'},
+  {id:'p5c2',phase:5,lane:'claude',prio:'critical',title:'Press Release — Platform Launch',desc:'Financial infrastructure story, not crypto story. Embargoed for FT/WSJ/Bloomberg first.'},
+  {id:'p5c3',phase:5,lane:'claude',prio:'high',title:'Landing Page Copy',desc:'Five sections: problem, compound advantage, protection guarantee, how it works, waitlist. Mainstream retail audience.'},
+  {id:'p5c4',phase:5,lane:'claude',prio:'high',title:'Social Media Content Calendar',desc:'12-week pre-launch. LinkedIn (institutional/BD), Twitter/X (crypto), educational threads. Three-lane approach.'},
+  {id:'p5c5',phase:5,lane:'claude',prio:'medium',title:'Technical Blog Post Series',desc:'5 deep-dives: Sentinel, Guarantee Pool, Transfer Orchestration, neutral infrastructure, KYC Hub.'},
+  {id:'p5m1',phase:5,lane:'manus',prio:'high',title:'Press Contact Database',desc:'Financial and crypto media contacts. Tier 1: mainstream financial press. Tier 2: crypto specialist. Tier 3: broadcast/podcasts. Tier 4: KOLs.',
+   prompt:\`TASK: Press and Media Contact Database for Platform Launch
+
+Build a media outreach database for Sense Arbitrage launch. Strategy: mainstream financial press first, crypto media second.
+
+TIER 1 — MAINSTREAM FINANCIAL PRESS
+FT, WSJ, Bloomberg, The Economist, Reuters, BBC Business, The Guardian, The Times, City A.M.
+For each: reporters covering fintech/crypto/retail investing, contact email or Twitter, recent relevant articles (last 6 months), exclusive submission process
+
+TIER 2 — CRYPTO/FINTECH SPECIALIST PRESS
+CoinDesk, The Block, Decrypt, Blockworks, Cointelegraph, DL News, Wired, TechCrunch
+For each: reporters covering DeFi infrastructure/consumer protection/institutional crypto, contact, typical coverage angle
+
+TIER 3 — BROADCAST AND PODCASTS
+BBC/Sky/Bloomberg TV fintech presenters. Top 10 crypto/fintech podcasts by audience with host and booking contact. Mainstream finance podcasts that have covered crypto.
+
+TIER 4 — KOLs
+Top 20 crypto Twitter/YouTube/TikTok who cover DeFi infrastructure or consumer protection, mainstream-adjacent audience. Platform, followers, engagement, contact, likely fee range.
+
+OUTPUT: Database per tier. Top 20 priority contacts overall with rationale. Embargo strategy: which outlet for exclusive and for how long. Pitch angle recommendations per outlet type.\`,
+   expected:'Media database across 4 tiers. Top 20 priority contacts. Embargo strategy. Pitch angle guidance per outlet type.'},
+  {id:'p5m2',phase:5,lane:'manus',prio:'medium',title:'SEO Keyword Research',desc:'Target keywords for landing page and blog strategy across problem-awareness, solution, and institutional terms.',
+   prompt:\`TASK: SEO Keyword Research for Cryptocurrency Infrastructure Platform
+
+Research keywords for Sense Arbitrage across three content areas.
+
+A) PROBLEM AWARENESS (intent: learning about crypto risks)
+"is crypto safe on exchange", "crypto exchange hack", "FTX collapse", "crypto too complicated", "crypto yield", "earn crypto interest", "crypto KYC"
+
+B) SOLUTION (intent: looking for what SA provides)
+"crypto exchange aggregator", "multi exchange crypto platform", "crypto insurance", "protect crypto exchange", "one KYC crypto", "capital protected crypto", "crypto savings account safe"
+
+C) INSTITUTIONAL/PROFESSIONAL
+"crypto infrastructure platform", "crypto compliance KYC", "institutional crypto yield", "crypto B2B partnership"
+
+FOR EACH KEYWORD CLUSTER: Monthly search volume, keyword difficulty, current top 3 ranking pages, searcher intent, recommended content type.
+
+OUTPUT: Keyword database with all fields. Top 20 landing page keywords. Content calendar recommendations. Competitor SEO profiles (Nexus Mutual, Shrimpy, Blockpass rankings).\`,
+   expected:'Keyword database with volumes and difficulty. Top 20 landing page keywords. Content calendar. Competitor SEO profiles.'},
+  {id:'p5h1',phase:5,lane:'human',prio:'critical',title:'Launch event planning and execution',desc:'Venue, guest list, media invitations. Financial infrastructure format. Live demo. Founder personal story presentation.'},
+  {id:'p5h2',phase:5,lane:'human',prio:'critical',title:'Press embargo outreach — Tier 1',desc:'Offer exclusive to FT or WSJ first. Use Claude press release as basis. Financial infrastructure angle.'},
+  {id:'p5h3',phase:5,lane:'human',prio:'high',title:'Community setup — Discord and Telegram',desc:'Launch official channels. Seed with technical content. Announce waitlist.'},
+  {id:'p5h4',phase:5,lane:'human',prio:'high',title:'Exchange listing applications',desc:'Submit to Tier 1 exchange partners simultaneously with public launch.'},
+  // Phase 6
+  {id:'p6c1',phase:6,lane:'claude',prio:'critical',title:'Smart Contract Audit Preparation Documentation',desc:'Full technical doc package for audit firm: architecture overview, contract code, expected behaviours, edge cases, invariants.'},
+  {id:'p6c2',phase:6,lane:'claude',prio:'high',title:'Testnet Deployment Documentation',desc:'Step-by-step deployment runbook for CTO. Contract addresses, configuration, keeper setup, oracle feeds.'},
+  {id:'p6m1',phase:6,lane:'manus',prio:'critical',title:'Smart Contract Audit Firm Research',desc:'Compare Trail of Bits, OpenZeppelin, Halborn, Certik, Quantstamp, Spearbit, Cyfrin, Code4rena. Cost, timeline, methodology.',
+   prompt:\`TASK: Smart Contract Audit Firm Research and RFP
+
+Research and compare audit firms for comprehensive SA platform audit.
+
+AUDIT SCOPE: ERC-20 multi-state token, over-collateralised vault, KYC Hub credential minting, Sentinel autonomous execution, Account Guardian protection, Transfer Orchestration, Safe Send escrow, Guarantee Pool, Rebalancing Keeper (Chainlink), LayerZero/Wormhole bridge. Deployed: Base (primary), Arbitrum (secondary).
+
+TIER 1: Trail of Bits, OpenZeppelin, ConsenSys Diligence, Halborn, Certik, Quantstamp
+TIER 2: Spearbit, Code4rena (contest), Sherlock, Cyfrin, Pashov Audit Group, MixBytes, Dedaub
+
+FOR EACH: Notable past audits, methodology (manual/automated/combined), current availability/waitlist, estimated cost range for this complexity, timeline, post-audit support, insurance offering (Sherlock model?), conflicts of interest.
+
+CODE4RENA/CONTEST MODEL: Cost vs private audit, coverage quality, timeline, IP considerations (findings public?).
+
+OUTPUT: Profiles for all firms. Comparison table: cost range, timeline, methodology, track record. Recommendation: which firm to lead with for scoping call and why. Private audit first or public contest? Estimated total audit budget.\`,
+   expected:'Audit firm profiles. Comparison table. Recommendation with rationale. Total budget estimate.'},
+  {id:'p6m2',phase:6,lane:'manus',prio:'medium',title:'Infrastructure and Hosting Research',desc:'RPC providers, Chainlink keepers, oracle feeds, cross-chain bridge infrastructure, monitoring, security for production.',
+   prompt:\`TASK: Infrastructure and Hosting Research for Smart Contract Platform
+
+Research production infrastructure for Sense Arbitrage deployment on Base and Arbitrum.
+
+A) BLOCKCHAIN RPC (Base + Arbitrum)
+Research: Alchemy, Infura, QuickNode, Ankr, dRPC, Chainstack, self-hosted
+For each: Base/Arbitrum support, reliability SLA, pricing at 10M+ req/day, WebSocket, archive node, compliance options
+
+B) CHAINLINK AUTOMATION (Keepers)
+For rebalancing keeper, pool reserve monitoring, Sentinel escalation timer:
+Pricing, reliability, Base/Arbitrum support, limitations
+
+C) ORACLE FEEDS on Base and Arbitrum
+Which asset pairs available? Update frequency, deviation threshold, coverage gaps
+
+D) CROSS-CHAIN BRIDGE (LayerZero + Wormhole)
+Supported chains, message reliability, known exploits history, cost per message, operational requirements
+
+E) MONITORING AND ALERTING
+OpenZeppelin Defender, Tenderly, Forta Network — features, pricing, Base/Arbitrum support
+
+F) SECURITY — MULTI-SIG
+Safe (Gnosis): Base/Arbitrum support, timelock modules. HSM options for key management.
+
+OUTPUT: Provider comparison tables per component. Recommended production stack. Monthly cost estimates at 1K/10K/100K active participants. Key risks and single points of failure.\`,
+   expected:'Provider comparison tables. Recommended production stack. Cost at 3 scales. Risk/single-point-of-failure analysis.'},
+  {id:'p6h1',phase:6,lane:'human',prio:'critical',title:'Engage smart contract audit firm',desc:'Scope call with recommended firm. Agree timeline and cost. Audit completion is a hard gate for mainnet launch.'},
+  {id:'p6h2',phase:6,lane:'human',prio:'critical',title:'CTO: Testnet deployment',desc:'Full platform deployment to testnet. All contracts, keepers, oracle feeds. Minimum 4-week internal testing period.'},
+  {id:'p6h3',phase:6,lane:'human',prio:'critical',title:'Bug bounty programme launch',desc:'Launch on Immunefi or similar. Fund from pre-launch budget. Run concurrently with or after audit.'},
+  {id:'p6h4',phase:6,lane:'human',prio:'critical',title:'Mainnet deployment sign-off',desc:'Joint sign-off: Nigel + CTO + attorney + auditor. All findings remediated. Guarantee Pool funded to initial target reserve.'},
+];
+`;
+// ██ TASK DATA — CLAUDE UPDATES THIS BLOCK WHEN TASKS CHANGE ██
+// To mark complete: set done:true on the task object
+// To add a task: insert object in correct sequence, use next available id
+// To reorder: move the object, ids stay as-is (they are references not sequence numbers)
+// ═══════════════════════════════════════════════════════
+const PHASES=[
+  {id:0,title:'Foundation',sub:'Core IP and document suite'},
+  {id:1,title:'Build Completion',sub:'All platform documents and schemas'},
+  {id:2,title:'Exchange BD',sub:'Partnership outreach and integration'},
+  {id:3,title:'Fundraising',sub:'SAFT, investors, seed round'},
+  {id:4,title:'Legal & Regulatory',sub:'Incorporation, licensing, compliance'},
+  {id:5,title:'Marketing & Launch',sub:'Press, community, launch event'},
+  {id:6,title:'Technical Deployment',sub:'Audit, testnet, mainnet'},
+];
+
+const TASKS=[
+  // Phase 0
+  {id:'p0c1',phase:0,lane:'claude',prio:'critical',title:'Patent Bundle AMD1–10',desc:'40 claims across 11 documents. USPTO provisional filed.',done:true},
+  {id:'p0c2',phase:0,lane:'claude',prio:'critical',title:'Mainstream Adoption Case v2',desc:'6-barrier framework, 5-segment TAM, Beyond Crypto section, AMD9–10 incorporated.',done:true},
+  {id:'p0c3',phase:0,lane:'claude',prio:'critical',title:'Pitch Deck A — PRTS Token v2',desc:'Founder story, full protection stack, Guarantee Pool, neutral infrastructure moat, institutional horizon.',done:true},
+  {id:'p0c4',phase:0,lane:'claude',prio:'critical',title:'Pitch Deck B — SA Platform v2',desc:'SA equity seed round framing. Phase 1→2→3 roadmap.',done:true},
+  {id:'p0c5',phase:0,lane:'claude',prio:'high',title:'Exchange Partnership One-Pager v3',desc:'Rebuilt HTML. 5 sections: Why Partner, Guarantee table, Neutral third party, Steps, Closing.',done:true},
+  {id:'p0c6',phase:0,lane:'claude',prio:'high',title:'Guarantee Product Specification v1',desc:'Coverage matrix, 3 delivery models, pool sizing, insurance partners, moral hazard controls.',done:true},
+  {id:'p0c7',phase:0,lane:'claude',prio:'high',title:'Compound Advantage Narrative v1',desc:'Four-pillar framework. Why pillars multiply. Audience table. Beyond Crypto section.',done:true},
+  {id:'p0c8',phase:0,lane:'claude',prio:'high',title:'Global Stack Diagram v1',desc:'A3 landscape HTML. Six layers. All components with patent claim references.',done:true},
+  {id:'p0c9',phase:0,lane:'claude',prio:'high',title:'Seven Sequence Diagrams v1',desc:'Paste-ready mermaid.live code. All 7 key event flows.',done:true},
+  {id:'p0h1',phase:0,lane:'human',prio:'critical',title:'Email all patent documents to self',desc:'Prior art record. Every amendment. All supporting documents. Before any public disclosure.'},
+  {id:'p0h2',phase:0,lane:'human',prio:'critical',title:'Engage patent attorney',desc:'Brief attorney on full 40-claim bundle. Arrange prosecution filing. Confirm micro-entity status.'},
+  // Phase 1
+  {id:'p1c1',phase:1,lane:'claude',prio:'critical',title:'Component Specification Sheets',desc:'One technical spec per module: KYC Hub, Sentinel, Account Guardian, Transfer Orchestration, Safe Transfer, Risk Profile, Guarantee Pool, Emulation Engine, Reversion Module.'},
+  {id:'p1c2',phase:1,lane:'claude',prio:'high',title:'Whitepaper — PRTS Token (update)',desc:'Incorporate AMD4–10. Add Beyond Crypto section. Add regulated investment product pathway.'},
+  {id:'p1c3',phase:1,lane:'claude',prio:'high',title:'Whitepaper — SA Platform (update)',desc:'Same updates as PRTS whitepaper. SA-specific framing.'},
+  {id:'p1c4',phase:1,lane:'claude',prio:'high',title:'Business Plan (update)',desc:'Phase 3 regulated product pathway. Five-segment TAM. Revenue model update.'},
+  {id:'p1c5',phase:1,lane:'claude',prio:'high',title:'Tokenomics Document',desc:'PRTS supply, distribution, vesting, fee flow, DefaultProteus yield mechanics, pool allocation.'},
+  {id:'p1c6',phase:1,lane:'claude',prio:'medium',title:'Demo Animation Script and Storyboard',desc:'Scene-by-scene script for cinematic platform explainer. Suitable for animation studio handoff.'},
+  {id:'p1c7',phase:1,lane:'claude',prio:'medium',title:'Privacy Policy and Terms of Service',desc:'Platform ToS, privacy policy, KYC data handling. Prepared for attorney review.'},
+  {id:'p1c8',phase:1,lane:'claude',prio:'medium',title:'AML/KYC Policy Documentation',desc:'Formal AML/KYC policy for regulatory submission and exchange BD conversations.'},
+  {id:'p1m1',phase:1,lane:'manus',prio:'high',title:'Competitor Landscape Research',desc:'Full analysis: CEX aggregators, DeFi identity, crypto insurance, yield products. 5 categories.',
+   prompt:`TASK: Comprehensive Competitor Landscape Research for Sense Arbitrage / Proteus Mime Coin
+
+You are researching the competitive landscape for a cryptocurrency infrastructure platform with four core pillars:
+1. KYC Hub — single reusable identity credential accepted across 230+ exchanges
+2. Dual yield — SA participant yield (arbitrage-based) + PRTS token fee distribution
+3. Full protection stack — Sentinel threat monitoring, Account Guardian, Safe Transfer, on-chain Guarantee Pool
+4. Neutral infrastructure position — no exchange affiliation, operates cross-platform
+
+RESEARCH SCOPE — Compile detailed profiles for each category:
+
+A) KYC/IDENTITY AGGREGATORS
+Research: Fractal ID, Synaps, Blockpass, Civic, Ontology, Worldcoin
+For each: exchange coverage count, credential portability, on-chain vs off-chain, pricing, weaknesses
+
+B) EXCHANGE AGGREGATORS / MULTI-VENUE TERMINALS
+Research: Shrimpy, 3Commas, Cryptohopper, Bitsgap, Coinrule, Vestinda
+For each: connected exchanges, yield offering (Y/N), protection offering (Y/N), identity solution (Y/N), pricing
+
+C) CRYPTO YIELD PRODUCTS (post-2022)
+Research: Maple Finance, Goldfinch, Ondo Finance, Mountain Protocol, Superstate
+For each: yield source, principal protection (Y/N), KYC requirement, regulatory status
+
+D) CRYPTO INSURANCE/PROTECTION PROTOCOLS
+Research: Nexus Mutual, Etherisc, InsurAce, Neptune Mutual, Sherlock
+For each: coverage categories, trigger mechanism, payout time, retail accessible (Y/N), exchange insolvency covered (Y/N)
+
+E) EXCHANGE SAFETY FUNDS
+Research: Binance SAFU, OKX insurance fund, Bybit insurance fund
+For each: fund size, coverage scope, independence from exchange operator
+
+OUTPUT: One section per category. Comparison table. Explicit gap analysis per category — what none of competitors offer that SA/Proteus does. Executive summary with single most important competitive insight per category.`,
+   expected:'Structured competitor analysis. 5 category sections. Comparison tables. Gap analysis. ~15–25 pages.'},
+  {id:'p1m2',phase:1,lane:'manus',prio:'high',title:'Exchange API Capability Database',desc:'Capabilities of top 100 exchanges — withdrawal API, deposit address API, rate limits, BD contacts.',
+   prompt:`TASK: Exchange API Capability Database — Top 100 Exchanges
+
+Build a comprehensive database of exchange API capabilities relevant to Sense Arbitrage integration.
+
+CONTEXT: SA connects to exchanges via API for: deposit address retrieval, withdrawal execution, balance monitoring, order placement, and KYC credential acceptance.
+
+For top 100 exchanges by volume (CoinGecko rankings):
+
+TIER 1 (Top 20): Full profile
+- Exchange name, headquarters, regulatory status
+- Withdrawal API: available (Y/N), auth method, rate limits
+- Deposit address API: available (Y/N), address rotation policy, memo requirements
+- Balance API: real-time (Y/N)
+- Order placement API: available (Y/N)
+- KYC tier for API access
+- BD/partnerships contact
+- Estimated daily volume (USD)
+
+TIER 2 (21–100): Summary profile
+- Name, jurisdiction, API availability per category, BD contact if findable, volume
+
+OUTPUT: CSV-compatible data. Prioritisation ranking: top 30 exchanges to approach first. Red flags: API reliability issues or regulatory problems.`,
+   expected:'100-exchange database. Tier 1 full detail, Tier 2 summary. Priority BD ranking. Red flag list.'},
+  {id:'p1m3',phase:1,lane:'manus',prio:'medium',title:'Patent Prior Art Search',desc:'USPTO and international patent search for claims similar to all 6 key claim concepts in AMD1–10.',
+   prompt:`TASK: Prior Art Search — Proteus Mime Coin Patent Bundle
+
+Conduct a comprehensive prior art search for the following patent claim concepts. Goal: identify prior art that could be cited against our claims during USPTO prosecution so we can prepare responses.
+
+DOCKET: PRTS-PROV-2026-001 and Amendments 1–10
+
+CLAIM CONCEPTS TO SEARCH:
+
+1. ERC-20 TOKEN STATE MACHINE
+"multi-state ERC-20 token", "shape-shifting cryptocurrency token", "emulation token cryptocurrency", "calldata-triggered token state"
+
+2. CROSS-EXCHANGE ARBITRAGE WITH SINGLE TOKEN POSITION
+"single token multi-exchange arbitrage", "inventory-free cryptocurrency arbitrage", "emulated asset cryptocurrency trading"
+
+3. REUSABLE KYC CREDENTIAL ON BLOCKCHAIN
+"soul-bound KYC credential blockchain", "portable cryptocurrency identity verification", "cross-platform identity credential DeFi"
+
+4. AUTOMATED THREAT DETECTION AND PROTECTIVE RESPONSE
+"automated cryptocurrency exchange threat detection", "smart contract autonomous fund withdrawal", "exchange insolvency detection cryptocurrency"
+
+5. ON-CHAIN GUARANTEE POOL CRYPTOCURRENCY
+"on-chain cryptocurrency guarantee pool", "autonomous cryptocurrency compensation smart contract", "endogenous trigger cryptocurrency insurance"
+
+6. NEUTRAL THIRD-PARTY CROSS-PLATFORM MONITORING
+"neutral cryptocurrency infrastructure provider", "cross-exchange monitoring neutral party"
+
+SEARCH: USPTO (patents.google.com), EPO, WIPO, Google Scholar, relevant DeFi protocol whitepapers
+
+OUTPUT: Per concept: list of relevant patents/papers with title, filing date, claim summary. Traffic light rating: RED (close), AMBER (tangential), GREEN (not relevant). Executive summary of exposure per concept. Recommended claim language modifications.`,
+   expected:'Prior art report. Results per concept. Traffic light ratings. Executive summary. Patent list for attorney.'},
+  {id:'p1m4',phase:1,lane:'manus',prio:'medium',title:'Parametric Insurance Provider Research',desc:'Deep research on Nexus Mutual, Etherisc, InsurAce, Lloyd\'s crypto desk, Convex — terms, capacity, contact routes.',
+   prompt:`TASK: Parametric Insurance Provider Research
+
+Research these providers for parametric insurance capability to supplement the SA Guarantee Pool.
+
+CONTEXT: We need a parametric policy triggered by our Sentinel Tier 3 event classification output. Platform is policyholder, participants are beneficiaries. Premium from protocol fees.
+
+RESEARCH FOR EACH:
+
+1. NEXUS MUTUAL — exchange cover products, maximum capacity, claims history, custom parametric capability, contact for partnerships
+2. ETHERISC — DIP protocol, crypto-specific covers, parametric trigger customisability, API capability, regulatory status, contact
+3. INSUREACE — exchange custody covers, maximum capacity per policy, contact
+4. LLOYD'S OF LONDON CRYPTO SYNDICATES — which syndicates write crypto risk (Atrium, Brit, Beazley), parametric crypto cover history, minimum premium, how to approach
+5. CONVEX INSURANCE — products, institutional vs retail, partnership capability, contact
+
+OUTPUT: Detailed profile per provider. Comparison table across standardised dimensions. Recommended approach sequence. Key questions to ask in first conversation. Regulatory/structural barriers to our parametric trigger model.`,
+   expected:'5 provider profiles. Comparison table. Approach sequence. Key questions per provider. Barrier assessment.'},
+  {id:'p1h1',phase:1,lane:'human',prio:'critical',title:'Brief and onboard CTO',desc:'Full architecture briefing. Terminal v33 completion roadmap. Testnet deployment plan. Component Spec Sheets as technical reference.'},
+  {id:'p1h2',phase:1,lane:'human',prio:'high',title:'Commission demo animation',desc:'Brief animation studio using Claude-produced script and storyboard. Primary marketing asset.'},
+  {id:'p1h3',phase:1,lane:'human',prio:'high',title:'Attorney review — SAFT, ToS, KYC Framework',desc:'Do not use any of these before attorney sign-off. Engage crypto-specialist attorney.'},
+  // Phase 2
+  {id:'p2c1',phase:2,lane:'claude',prio:'critical',title:'Exchange BD Outreach Email Templates',desc:'Cold, warm follow-up, post-meeting summary. Commercial case only — no grand framing in BD materials.'},
+  {id:'p2c2',phase:2,lane:'claude',prio:'high',title:'Exchange Technical Integration FAQ',desc:'Q&A for exchange technical teams. API call patterns, data storage, authentication, what SA accesses.'},
+  {id:'p2c3',phase:2,lane:'claude',prio:'high',title:'Exchange BD Presentation Deck',desc:'Separate from investor decks. Commercial case only. Guarantee architecture. KYC Hub integration.'},
+  {id:'p2c4',phase:2,lane:'claude',prio:'medium',title:'Partnership Term Sheet Template',desc:'Non-binding term sheet. API access scope, KYC Hub acceptance, co-promotion terms. Attorney review before use.'},
+  {id:'p2m1',phase:2,lane:'manus',prio:'critical',title:'Exchange BD Contact Database',desc:'BD/partnerships contacts at top 50 exchanges. LinkedIn, email, intro routes, priority scoring.',
+   prompt:`TASK: Exchange Business Development Contact Research — Top 50 Exchanges
+
+Build a BD outreach database for Sense Arbitrage exchange partnerships.
+
+CONTEXT: SA is neutral infrastructure (not a competitor to exchanges). Providing: cross-platform KYC, Sentinel protection monitoring, Transfer Orchestration, Guarantee Pool.
+
+FOR EACH OF TOP 50 EXCHANGES BY VOLUME (CoinGecko):
+1. BD/Partnerships contact name (LinkedIn preferred)
+2. BD/Partnerships email or contact route
+3. Head of Listings/Partnerships on LinkedIn
+4. Formal partner programme? (Y/N)
+5. Estimated daily volume (USD)
+6. Current infrastructure partnerships
+7. Regulatory status (key jurisdictions)
+8. Known KYC provider
+9. Recent news (last 12 months)
+
+PRIORITISATION SCORE for each:
+- Volume rank
+- Partnership openness
+- Jurisdiction alignment (UAE, Singapore, UK, EU = higher)
+- No major regulatory red flags
+- No ownership conflict (not owned by an SA competitor)
+
+OUTPUT: Main database table (50 exchanges, all fields). Top 15 priority list with scores and rationale. Contact approach notes per top 15. Red flags list.`,
+   expected:'50-exchange contact database. Top 15 priority list with scores. Approach notes. Red flag list.'},
+  {id:'p2m2',phase:2,lane:'manus',prio:'high',title:'Exchange Regulatory Status Research',desc:'Top 30 exchanges: precise licensing status per jurisdiction for KYC Hub compliance architecture.',
+   prompt:`TASK: Exchange Regulatory Licensing Status — Top 30 Exchanges
+
+For top 30 exchanges by volume, research current regulatory licensing status across key jurisdictions.
+
+FOR EACH EXCHANGE — note Licensed/Registered/Operating without licence/Blocked/Unknown for:
+- United States (FinCEN MSB, state BitLicenses)
+- United Kingdom (FCA registration)
+- European Union (MiCA / VASP registration)
+- United Arab Emirates (VARA, ADGM, DIFC)
+- Singapore (MAS Payment Services Act)
+- Switzerland (FINMA)
+- Japan (FSA)
+- Australia (AUSTRAC)
+
+Also: any major regulatory actions/fines/investigations last 24 months. Publicly stated compliance posture.
+
+PRIORITISATION: Rank top 30 by "regulatory alignment score" — exchanges with UAE/Singapore/UK licences score highest, no major ongoing actions, pro-compliance posture.
+
+OUTPUT: 30-exchange × jurisdiction matrix. Alignment scores and rank. Regulatory action notes. Top 10 by alignment (our priority BD targets).`,
+   expected:'30-exchange regulatory matrix. Alignment scores. Top 10 compliance-prioritised targets. Action notes.'},
+  {id:'p2h1',phase:2,lane:'human',prio:'critical',title:'Initial exchange BD outreach — Tier 1',desc:'First contact to top 5 priority exchanges. Use Claude-produced email templates. Log all responses.'},
+  {id:'p2h2',phase:2,lane:'human',prio:'critical',title:'Exchange BD calls — Tier 1',desc:'Pitch from commercial one-pager only. No grand framing. Do not discuss the leverage strategy.'},
+  {id:'p2h3',phase:2,lane:'human',prio:'high',title:'Expand outreach — Tier 2 (exchanges 6–20)',desc:'Second wave using Manus contact database. UAE/Singapore regulated exchanges prioritised.'},
+  {id:'p2h4',phase:2,lane:'human',prio:'high',title:'API access agreements — first 5 exchanges',desc:'Attorney review before signing. Execute with first willing partners.'},
+  // Phase 3
+  {id:'p3c1',phase:3,lane:'claude',prio:'critical',title:'Financial Model and Revenue Projections',desc:'5-year model. Three scenarios. Fee flow projections. Pool sizing trajectory. PRTS yield schedule.'},
+  {id:'p3c2',phase:3,lane:'claude',prio:'critical',title:'SAFT Final Draft (post attorney review)',desc:'NOT to be circulated before attorney sign-off. Token terms, vesting, rights, conditions.'},
+  {id:'p3c3',phase:3,lane:'claude',prio:'high',title:'Investor Due Diligence Pack',desc:'Assembly of all investor materials: patent bundle, adoption case, decks, financial model, tokenomics, legal opinion.'},
+  {id:'p3c4',phase:3,lane:'claude',prio:'high',title:'Investor FAQ Document',desc:'Anticipated objections and answers. Technical, commercial, regulatory, competitive, team.'},
+  {id:'p3c5',phase:3,lane:'claude',prio:'medium',title:'YC Application Draft',desc:'Y Combinator application. Lead with problem/solution. Falsifiable mainstream adoption claims. Compound Advantage framing.'},
+  {id:'p3m1',phase:3,lane:'manus',prio:'critical',title:'Investor Target Database',desc:'75+ investor profiles: crypto VCs, fintech VCs, strategic investors, angels, family offices.',
+   prompt:`TASK: Investor Target Database — Crypto Infrastructure / DeFi / Fintech
+
+Build a comprehensive investor outreach database for Sense Arbitrage — neutral cryptocurrency infrastructure platform.
+
+A) CRYPTO-NATIVE VCs (30 firms)
+Include: a16z Crypto, Paradigm, Multicoin Capital, Pantera, DCG, Coinbase Ventures, Binance Labs, OKX Ventures, Animoca, Delphi Digital, Robot Ventures, Placeholder, Electric Capital, Dragonfly, Greenfield Capital, 1kx, Alliance DAO, Hack VC, Variant Fund, Castle Island
+For each: investment thesis, recent infra/identity/protection portfolio, check size range, lead (Y/N), contact
+
+B) FINTECH/INSTITUTIONAL VCs (15 firms)
+Include: a16z (non-crypto), Sequoia, Ribbit Capital, QED, Accel, Index Ventures, Balderton
+For each: crypto portfolio exposure, fintech thesis fit, check size, contact
+
+C) STRATEGIC INVESTORS (10 entities)
+Payment networks, financial institutions with crypto arms, major exchange strategic arms
+For each: strategic rationale for neutral infrastructure investment, known crypto appetite, contact
+
+D) ANGEL INVESTORS (20 individuals)
+Prominent crypto founders/operators who angel invest in infrastructure
+For each: investment focus, check size, LinkedIn
+
+E) FAMILY OFFICES (10)
+Crypto-forward family offices in UAE, Singapore, Switzerland
+For each: known crypto exposure, appetite, contact
+
+OUTPUT: Database per category. Top 20 overall priority with rationale. Warm intro mapping. Approach sequence. YC compatibility note (have they funded comparable crypto infrastructure?).`,
+   expected:'75+ investor profiles. Top 20 priority list. Warm intro mapping. Approach sequence. YC note.'},
+  {id:'p3m2',phase:3,lane:'manus',prio:'high',title:'Comparable Valuations Research',desc:'Fundraising rounds for comparable crypto infrastructure companies to inform SAFT and equity pricing.',
+   prompt:`TASK: Comparable Valuations Research — Crypto Infrastructure Fundraising
+
+Research recent fundraising rounds for companies comparable to Sense Arbitrage.
+
+A) CRYPTO IDENTITY/KYC INFRASTRUCTURE
+Fractal ID, Synaps, Blockpass, Civic, Worldcoin, Spruce ID
+For each: total raised, latest round, valuation, investor names, date
+
+B) CRYPTO YIELD PRODUCTS / ASSET MANAGEMENT
+Ondo Finance, Maple Finance, Goldfinch, Mountain Protocol, Superstate, Centrifuge
+For each: total raised, latest round, valuation, TVL at raise, revenue at raise
+
+C) CRYPTO PROTECTION / INSURANCE
+Nexus Mutual, Etherisc, Neptune Mutual, InsurAce, Sherlock
+For each: total raised, token market cap, TVL, protocol revenue
+
+D) CROSS-EXCHANGE INFRASTRUCTURE / AGGREGATORS
+Cede Labs, Shrimpy, 3Commas, Nansen, Chainalysis
+For each: total raised, valuation, ARR if disclosed
+
+OUTPUT: Comparable table sorted by recency. Valuation multiples where revenue/TVL known. Recommended valuation range for SA seed round. Recommended PRTS SAFT token valuation range. Market context: VC appetite for crypto infrastructure in 2025–2026.`,
+   expected:'Comparable database. Valuation multiples. Recommended SA seed round range. PRTS SAFT range recommendation.'},
+  {id:'p3h1',phase:3,lane:'human',prio:'critical',title:'Attorney finalise SAFT',desc:'Do not circulate to investors before attorney sign-off. Confirm accredited investor restrictions per jurisdiction.'},
+  {id:'p3h2',phase:3,lane:'human',prio:'critical',title:'YC application submission',desc:'Submit via YC portal. Attach Mainstream Adoption Case, Pitch Deck, demo video (if available).'},
+  {id:'p3h3',phase:3,lane:'human',prio:'critical',title:'Investor pitch meetings — Tier 1',desc:'Top 5 crypto VCs from Manus database. Know which deck for which audience (A vs B).'},
+  {id:'p3h4',phase:3,lane:'human',prio:'high',title:'SAFT signing — first investors',desc:'Execute with first committed investors. Attorney present for first close.'},
+  // Phase 4
+  {id:'p4c1',phase:4,lane:'claude',prio:'critical',title:'Regulatory Submission Documents',desc:'VASP registration applications for UAE VARA, Singapore MAS, UK FCA.'},
+  {id:'p4m1',phase:4,lane:'manus',prio:'critical',title:'Corporate Structure Research',desc:'Optimal jurisdiction for entity incorporation given platform architecture and regulated product pathway.',
+   prompt:`TASK: Corporate Structure Research for Crypto Infrastructure Platform
+
+Research optimal corporate structure for Sense Arbitrage — neutral cryptocurrency infrastructure (cross-platform KYC, monitoring, protection, yield distribution).
+
+PLATFORM ACTIVITIES: KYC Hub (identity attestation across exchanges), Sentinel (monitoring + autonomous withdrawals), Guarantee Pool (smart contract compensation reserve), Transfer Orchestration (API-driven fund transfers), Yield distribution.
+
+FOUNDER: UK-based. Planned regulated product pathway (future).
+
+A) JURISDICTION COMPARISON: UAE (ADGM/DIFC/Mainland), Singapore, Switzerland (Zug), UK, Cayman, BVI
+For each: crypto licensing requirements, tax treatment of token issuance (SAFT), fee income tax, IP holding suitability, banking access, Guarantee Pool regulatory characterisation, investor credibility (YC/a16z friendly?), incorporation timeline
+
+B) STRUCTURE OPTIONS: Single entity vs holding+operating, Foundation model, DAO LLC, Cayman+Singapore/UAE
+Recommend optimal structure for SA's profile.
+
+C) BANKING ACCESS: UAE (ADCB, Emirates NBD, Mashreq, FAB), Singapore (DBS, OCBC, UOB), UK, crypto-native banks (Sygnum, SEBA, BCB Group)
+
+OUTPUT: Jurisdiction comparison table. Recommended structure with rationale. Banking approach per jurisdiction. Timeline and cost estimate. Law firm recommendations per jurisdiction.`,
+   expected:'Jurisdiction comparison table. Recommended structure. Banking approach. Timeline/cost. Law firm recommendations.'},
+  {id:'p4m2',phase:4,lane:'manus',prio:'high',title:'VASP Registration Requirements Research',desc:'Precise licensing requirements for UAE, Singapore, UK, Switzerland across all platform activities.',
+   prompt:`TASK: VASP/CASP Registration Requirements — Priority Jurisdictions
+
+Research precise regulatory requirements for operating a cryptocurrency infrastructure platform across four jurisdictions.
+
+PLATFORM ACTIVITIES: KYC Hub (identity attestation), Sentinel (monitoring + autonomous withdrawals on behalf of participants), Guarantee Pool (smart contract reserve paying compensation), Transfer Orchestration (executing fund transfers between exchanges), Yield distribution.
+
+FOR EACH JURISDICTION:
+
+A) UAE (VARA + ADGM + DIFC): Licence required? Which category? Application requirements, timeline, fees. Recent changes. Recommended UAE crypto law firm.
+
+B) SINGAPORE (MAS): Payment Services Act classification. MAS sandbox suitability. Application requirements and timeline. Recommended firm.
+
+C) UK (FCA): Crypto asset registration vs full authorisation. Does Guarantee Pool require insurance authorisation? Does yield require investment authorisation? Financial Promotions Order implications. Recommended firm.
+
+D) SWITZERLAND (FINMA): DeFi infrastructure guidance. Guarantee Pool insurance licence question. SRO membership. Recommended firm.
+
+OUTPUT: Licence requirement matrix (activity × jurisdiction). Timeline comparison. Key risk flags. Law firm recommendations per jurisdiction.`,
+   expected:'Licence matrix. Per-jurisdiction analysis. Timeline comparison. Risk flags. Law firm recommendations.'},
+  {id:'p4h1',phase:4,lane:'human',prio:'critical',title:'Incorporate primary entity',desc:'UAE or Singapore based on attorney and Manus research recommendation. Engage specialist crypto law firm.'},
+  {id:'p4h2',phase:4,lane:'human',prio:'critical',title:'Open corporate banking',desc:'Crypto-friendly bank in incorporation jurisdiction. Sygnum, SEBA, or tier 1 local bank with crypto desk.'},
+  {id:'p4h3',phase:4,lane:'human',prio:'critical',title:'File formal patent prosecution',desc:'Attorney converts provisional to full application. 40 claims. Consider PCT for international protection.'},
+  {id:'p4h4',phase:4,lane:'human',prio:'high',title:'VASP registration applications',desc:'Submit in UAE (primary launch jurisdiction). Engage local regulatory counsel.'},
+  {id:'p4h5',phase:4,lane:'human',prio:'high',title:'Hire compliance officer',desc:'AML/KYC compliance officer required before launch. Full-time or fractional. Must be jurisdictionally qualified.'},
+  // Phase 5
+  {id:'p5c1',phase:5,lane:'claude',prio:'critical',title:'Launch Event Narrative and Script',desc:'Narrative arc: what crypto has cost people → why → architecture that changes it → proof. Founder story as emotional centre.'},
+  {id:'p5c2',phase:5,lane:'claude',prio:'critical',title:'Press Release — Platform Launch',desc:'Financial infrastructure story, not crypto story. Embargoed for FT/WSJ/Bloomberg first.'},
+  {id:'p5c3',phase:5,lane:'claude',prio:'high',title:'Landing Page Copy',desc:'Five sections: problem, compound advantage, protection guarantee, how it works, waitlist. Mainstream retail audience.'},
+  {id:'p5c4',phase:5,lane:'claude',prio:'high',title:'Social Media Content Calendar',desc:'12-week pre-launch. LinkedIn (institutional/BD), Twitter/X (crypto), educational threads. Three-lane approach.'},
+  {id:'p5c5',phase:5,lane:'claude',prio:'medium',title:'Technical Blog Post Series',desc:'5 deep-dives: Sentinel, Guarantee Pool, Transfer Orchestration, neutral infrastructure, KYC Hub.'},
+  {id:'p5m1',phase:5,lane:'manus',prio:'high',title:'Press Contact Database',desc:'Financial and crypto media contacts. Tier 1: mainstream financial press. Tier 2: crypto specialist. Tier 3: broadcast/podcasts. Tier 4: KOLs.',
+   prompt:`TASK: Press and Media Contact Database for Platform Launch
+
+Build a media outreach database for Sense Arbitrage launch. Strategy: mainstream financial press first, crypto media second.
+
+TIER 1 — MAINSTREAM FINANCIAL PRESS
+FT, WSJ, Bloomberg, The Economist, Reuters, BBC Business, The Guardian, The Times, City A.M.
+For each: reporters covering fintech/crypto/retail investing, contact email or Twitter, recent relevant articles (last 6 months), exclusive submission process
+
+TIER 2 — CRYPTO/FINTECH SPECIALIST PRESS
+CoinDesk, The Block, Decrypt, Blockworks, Cointelegraph, DL News, Wired, TechCrunch
+For each: reporters covering DeFi infrastructure/consumer protection/institutional crypto, contact, typical coverage angle
+
+TIER 3 — BROADCAST AND PODCASTS
+BBC/Sky/Bloomberg TV fintech presenters. Top 10 crypto/fintech podcasts by audience with host and booking contact. Mainstream finance podcasts that have covered crypto.
+
+TIER 4 — KOLs
+Top 20 crypto Twitter/YouTube/TikTok who cover DeFi infrastructure or consumer protection, mainstream-adjacent audience. Platform, followers, engagement, contact, likely fee range.
+
+OUTPUT: Database per tier. Top 20 priority contacts overall with rationale. Embargo strategy: which outlet for exclusive and for how long. Pitch angle recommendations per outlet type.`,
+   expected:'Media database across 4 tiers. Top 20 priority contacts. Embargo strategy. Pitch angle guidance per outlet type.'},
+  {id:'p5m2',phase:5,lane:'manus',prio:'medium',title:'SEO Keyword Research',desc:'Target keywords for landing page and blog strategy across problem-awareness, solution, and institutional terms.',
+   prompt:`TASK: SEO Keyword Research for Cryptocurrency Infrastructure Platform
+
+Research keywords for Sense Arbitrage across three content areas.
+
+A) PROBLEM AWARENESS (intent: learning about crypto risks)
+"is crypto safe on exchange", "crypto exchange hack", "FTX collapse", "crypto too complicated", "crypto yield", "earn crypto interest", "crypto KYC"
+
+B) SOLUTION (intent: looking for what SA provides)
+"crypto exchange aggregator", "multi exchange crypto platform", "crypto insurance", "protect crypto exchange", "one KYC crypto", "capital protected crypto", "crypto savings account safe"
+
+C) INSTITUTIONAL/PROFESSIONAL
+"crypto infrastructure platform", "crypto compliance KYC", "institutional crypto yield", "crypto B2B partnership"
+
+FOR EACH KEYWORD CLUSTER: Monthly search volume, keyword difficulty, current top 3 ranking pages, searcher intent, recommended content type.
+
+OUTPUT: Keyword database with all fields. Top 20 landing page keywords. Content calendar recommendations. Competitor SEO profiles (Nexus Mutual, Shrimpy, Blockpass rankings).`,
+   expected:'Keyword database with volumes and difficulty. Top 20 landing page keywords. Content calendar. Competitor SEO profiles.'},
+  {id:'p5h1',phase:5,lane:'human',prio:'critical',title:'Launch event planning and execution',desc:'Venue, guest list, media invitations. Financial infrastructure format. Live demo. Founder personal story presentation.'},
+  {id:'p5h2',phase:5,lane:'human',prio:'critical',title:'Press embargo outreach — Tier 1',desc:'Offer exclusive to FT or WSJ first. Use Claude press release as basis. Financial infrastructure angle.'},
+  {id:'p5h3',phase:5,lane:'human',prio:'high',title:'Community setup — Discord and Telegram',desc:'Launch official channels. Seed with technical content. Announce waitlist.'},
+  {id:'p5h4',phase:5,lane:'human',prio:'high',title:'Exchange listing applications',desc:'Submit to Tier 1 exchange partners simultaneously with public launch.'},
+  // Phase 6
+  {id:'p6c1',phase:6,lane:'claude',prio:'critical',title:'Smart Contract Audit Preparation Documentation',desc:'Full technical doc package for audit firm: architecture overview, contract code, expected behaviours, edge cases, invariants.'},
+  {id:'p6c2',phase:6,lane:'claude',prio:'high',title:'Testnet Deployment Documentation',desc:'Step-by-step deployment runbook for CTO. Contract addresses, configuration, keeper setup, oracle feeds.'},
+  {id:'p6m1',phase:6,lane:'manus',prio:'critical',title:'Smart Contract Audit Firm Research',desc:'Compare Trail of Bits, OpenZeppelin, Halborn, Certik, Quantstamp, Spearbit, Cyfrin, Code4rena. Cost, timeline, methodology.',
+   prompt:`TASK: Smart Contract Audit Firm Research and RFP
+
+Research and compare audit firms for comprehensive SA platform audit.
+
+AUDIT SCOPE: ERC-20 multi-state token, over-collateralised vault, KYC Hub credential minting, Sentinel autonomous execution, Account Guardian protection, Transfer Orchestration, Safe Send escrow, Guarantee Pool, Rebalancing Keeper (Chainlink), LayerZero/Wormhole bridge. Deployed: Base (primary), Arbitrum (secondary).
+
+TIER 1: Trail of Bits, OpenZeppelin, ConsenSys Diligence, Halborn, Certik, Quantstamp
+TIER 2: Spearbit, Code4rena (contest), Sherlock, Cyfrin, Pashov Audit Group, MixBytes, Dedaub
+
+FOR EACH: Notable past audits, methodology (manual/automated/combined), current availability/waitlist, estimated cost range for this complexity, timeline, post-audit support, insurance offering (Sherlock model?), conflicts of interest.
+
+CODE4RENA/CONTEST MODEL: Cost vs private audit, coverage quality, timeline, IP considerations (findings public?).
+
+OUTPUT: Profiles for all firms. Comparison table: cost range, timeline, methodology, track record. Recommendation: which firm to lead with for scoping call and why. Private audit first or public contest? Estimated total audit budget.`,
+   expected:'Audit firm profiles. Comparison table. Recommendation with rationale. Total budget estimate.'},
+  {id:'p6m2',phase:6,lane:'manus',prio:'medium',title:'Infrastructure and Hosting Research',desc:'RPC providers, Chainlink keepers, oracle feeds, cross-chain bridge infrastructure, monitoring, security for production.',
+   prompt:`TASK: Infrastructure and Hosting Research for Smart Contract Platform
+
+Research production infrastructure for Sense Arbitrage deployment on Base and Arbitrum.
+
+A) BLOCKCHAIN RPC (Base + Arbitrum)
+Research: Alchemy, Infura, QuickNode, Ankr, dRPC, Chainstack, self-hosted
+For each: Base/Arbitrum support, reliability SLA, pricing at 10M+ req/day, WebSocket, archive node, compliance options
+
+B) CHAINLINK AUTOMATION (Keepers)
+For rebalancing keeper, pool reserve monitoring, Sentinel escalation timer:
+Pricing, reliability, Base/Arbitrum support, limitations
+
+C) ORACLE FEEDS on Base and Arbitrum
+Which asset pairs available? Update frequency, deviation threshold, coverage gaps
+
+D) CROSS-CHAIN BRIDGE (LayerZero + Wormhole)
+Supported chains, message reliability, known exploits history, cost per message, operational requirements
+
+E) MONITORING AND ALERTING
+OpenZeppelin Defender, Tenderly, Forta Network — features, pricing, Base/Arbitrum support
+
+F) SECURITY — MULTI-SIG
+Safe (Gnosis): Base/Arbitrum support, timelock modules. HSM options for key management.
+
+OUTPUT: Provider comparison tables per component. Recommended production stack. Monthly cost estimates at 1K/10K/100K active participants. Key risks and single points of failure.`,
+   expected:'Provider comparison tables. Recommended production stack. Cost at 3 scales. Risk/single-point-of-failure analysis.'},
+  {id:'p6h1',phase:6,lane:'human',prio:'critical',title:'Engage smart contract audit firm',desc:'Scope call with recommended firm. Agree timeline and cost. Audit completion is a hard gate for mainnet launch.'},
+  {id:'p6h2',phase:6,lane:'human',prio:'critical',title:'CTO: Testnet deployment',desc:'Full platform deployment to testnet. All contracts, keepers, oracle feeds. Minimum 4-week internal testing period.'},
+  {id:'p6h3',phase:6,lane:'human',prio:'critical',title:'Bug bounty programme launch',desc:'Launch on Immunefi or similar. Fund from pre-launch budget. Run concurrently with or after audit.'},
+  {id:'p6h4',phase:6,lane:'human',prio:'critical',title:'Mainnet deployment sign-off',desc:'Joint sign-off: Nigel + CTO + attorney + auditor. All findings remediated. Guarantee Pool funded to initial target reserve.'},
+];
+// ██ END TASK DATA ██
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let state = { checked:{}, activePhase:'all', activeFilter:'all' };
+let chatHistory = [];
+let isThinking = false;
+let chatOpen = true;
+
+function loadState(){
+  try{ const s=localStorage.getItem('prts_v2'); if(s) state=JSON.parse(s); }catch(e){}
+  TASKS.forEach(t=>{ if(t.done && state.checked[t.id]===undefined) state.checked[t.id]=true; });
+}
+function saveState(){ localStorage.setItem('prts_v2', JSON.stringify(state)); }
+function resetAll(){
+  if(!confirm('Reset all task progress?')) return;
+  state.checked={};
+  TASKS.forEach(t=>{ if(t.done) state.checked[t.id]=true; });
+  saveState(); renderAll();
+}
+
+// ── HISTORY PERSISTENCE ──────────────────────────────
+const HISTORY_KEY  = 'prts_claudette_history';
+const DISPLAY_KEY  = 'prts_claudette_display';
+const MAX_STORED   = 40;
+const GIST_ID_KEY  = 'prts_gist_id';
+const GH_TOKEN_KEY = 'prts_gh_token';
+const GIST_FILE    = 'claudette_tasks.js';
+
+function getGistId()  { return localStorage.getItem(GIST_ID_KEY)||''; }
+function getGhToken() { return localStorage.getItem(GH_TOKEN_KEY)||''; }
+
+// ── GIST SYNC ─────────────────────────────────────────────────────────────
+async function createGist(token){
+  const res = await fetch('https://api.github.com/gists',{
+    method:'POST',
+    headers:{'Authorization':'token '+token,'Content-Type':'application/json'},
+    body: JSON.stringify({
+      description:'Proteus x SA — Claudette Task Data',
+      public: false,
+      files:{ [GIST_FILE]: { content: GIST_INITIAL_CONTENT } }
+    })
+  });
+  if(!res.ok) throw new Error('GitHub API error: '+res.status);
+  const data = await res.json();
+  return data.id;
+}
+
+async function fetchGistTasks(){
+  const id = getGistId(), token = getGhToken();
+  if(!id||!token) return false;
+  try{
+    const res = await fetch('https://api.github.com/gists/'+id,{
+      headers:{'Authorization':'token '+token}
+    });
+    if(!res.ok) return false;
+    const data  = await res.json();
+    const raw   = data.files[GIST_FILE]?.content;
+    if(!raw) return false;
+    // Safe eval in isolated scope
+    const fn = new Function(raw + '; return {phases:GIST_PHASES, tasks:GIST_TASKS, version:GIST_VERSION};');
+    const result = fn();
+    // Replace live data
+    PHASES.length = 0; result.phases.forEach(p=>PHASES.push(p));
+    TASKS.length  = 0; result.tasks.forEach(t=>TASKS.push(t));
+    // Re-seed done state for newly done:true tasks
+    TASKS.forEach(t=>{ if(t.done && state.checked[t.id]===undefined) state.checked[t.id]=true; });
+    saveState();
+    return true;
+  }catch(e){ console.error('Gist fetch error:',e); return false; }
+}
+
+async function pushGistUpdate(newContent){
+  const id = getGistId(), token = getGhToken();
+  if(!id||!token) throw new Error('No Gist ID or token stored');
+  const res = await fetch('https://api.github.com/gists/'+id,{
+    method:'PATCH',
+    headers:{'Authorization':'token '+token,'Content-Type':'application/json'},
+    body: JSON.stringify({ files:{ [GIST_FILE]:{ content: newContent } } })
+  });
+  if(!res.ok) throw new Error('Gist update failed: '+res.status);
+  return true;
+}
+
+// Called by Claudette when she receives a TASK_UPDATE command
+async function handleTaskUpdate(payload){
+  // payload = { version, phases (optional), tasks (array of full task list) }
+  try{
+    const gistContent = '// PROTEUS x SA — CLAUDETTE TASK DATA\n// Updated by Claude.\nconst GIST_VERSION = '+payload.version+';\nconst GIST_PHASES = '+JSON.stringify(payload.phases||PHASES)+';\nconst GIST_TASKS = '+JSON.stringify(payload.tasks)+';\n';
+    await pushGistUpdate(gistContent);
+    // Reload from gist to apply
+    const ok = await fetchGistTasks();
+    if(ok){ renderAll(); showSyncBanner('Tasks updated ✓'); }
+    return ok;
+  }catch(e){ showSyncBanner('Update failed: '+e.message, true); return false; }
+}
+
+function showSyncBanner(msg, isError){
+  let b = document.getElementById('syncBanner');
+  if(!b){
+    b = document.createElement('div');
+    b.id='syncBanner';
+    b.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);'+
+      'background:#003328;border:1px solid var(--teal);color:var(--teal);'+
+      'font-family:Barlow Condensed,sans-serif;font-size:9pt;font-weight:700;'+
+      'padding:7px 18px;border-radius:3px;z-index:9999;letter-spacing:.5px;'+
+      'box-shadow:0 4px 20px rgba(0,200,150,.2);transition:opacity .3s;';
+    document.body.appendChild(b);
+  }
+  if(isError){ b.style.borderColor='var(--red)'; b.style.color='var(--red)'; }
+  else { b.style.borderColor='var(--teal)'; b.style.color='var(--teal)'; }
+  b.textContent = msg;
+  b.style.opacity='1';
+  setTimeout(()=>{ b.style.opacity='0'; },3000);
+}
+
+function saveHistory(){
+  try{
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(chatHistory.slice(-MAX_STORED)));
+    const display=[];
+    document.querySelectorAll('#clMessages .msg').forEach(el=>{
+      const role=el.classList.contains('claudette')?'claudette':'user';
+      const text=el.querySelector('.msg-bubble')?.innerHTML||'';
+      if(text && !el.querySelector('.typing-dots')) display.push({role,text});
+    });
+    localStorage.setItem(DISPLAY_KEY, JSON.stringify(display.slice(-60)));
+  }catch(e){}
+}
+
+function loadHistory(){
+  try{
+    const h=localStorage.getItem(HISTORY_KEY);
+    if(h) chatHistory=JSON.parse(h);
+    const d=localStorage.getItem(DISPLAY_KEY);
+    if(d){
+      const msgs=JSON.parse(d);
+      const container=document.getElementById('clMessages');
+      // Divider showing this is a previous session
+      if(msgs.length>0){
+        const sep=document.createElement('div');
+        sep.style.cssText='text-align:center;font-size:7pt;color:rgba(255,255,255,.2);padding:6px 0;border-top:1px solid rgba(0,200,150,.06);margin:4px 0;';
+        sep.textContent='── previous session ──';
+        container.appendChild(sep);
+        msgs.forEach(m=>{
+          const div=document.createElement('div');
+          div.className=`msg ${m.role}`;
+          const initial=m.role==='claudette'?'C':'N';
+          div.innerHTML=`<div class="msg-avatar ${m.role}">${initial}</div><div class="msg-bubble">${m.text}</div>`;
+          container.appendChild(div);
+        });
+        const sep2=document.createElement('div');
+        sep2.style.cssText='text-align:center;font-size:7pt;color:rgba(255,255,255,.2);padding:6px 0;border-top:1px solid rgba(0,200,150,.06);margin:4px 0;';
+        sep2.textContent='── new session ──';
+        container.appendChild(sep2);
+        container.scrollTop=container.scrollHeight;
+      }
+      return msgs.length>0;
+    }
+  }catch(e){}
+  return false;
+}
+
+function clearMemory(){
+  if(!confirm("Clear Claudette's session memory? Her project knowledge and task state are permanent — only the conversation log will be cleared.")) return;
+  localStorage.removeItem(HISTORY_KEY);
+  localStorage.removeItem(DISPLAY_KEY);
+  chatHistory=[];
+  document.getElementById('clMessages').innerHTML='';
+  setTimeout(()=>claudetteGreet(),200);
+}
+
+// ═══════════════════════════════════════════════════════
+// DASHBOARD RENDER
+// ═══════════════════════════════════════════════════════
+function buildPhaseButtons(){
+  const wrap=document.getElementById('phaseButtons');
+  wrap.innerHTML='';
+  const allB=document.createElement('button');
+  allB.className='ph-btn active'; allB.textContent='ALL';
+  allB.onclick=()=>setPhase('all',allB);
+  wrap.appendChild(allB);
+  PHASES.forEach(p=>{
+    const b=document.createElement('button');
+    b.className='ph-btn';
+    b.textContent=`P${p.id} ${p.title}`;
+    b.onclick=()=>setPhase(p.id,b);
+    wrap.appendChild(b);
+  });
+}
+
+function setPhase(p,btn){
+  state.activePhase=p;
+  document.querySelectorAll('.ph-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+function setFilter(f,btn){
+  state.activeFilter=f;
+  document.querySelectorAll('.fb-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+
+function renderAll(){
+  const container=document.getElementById('taskList');
+  const phaseFilter=state.activePhase;
+  const laneFilter=state.activeFilter;
+  const phases = phaseFilter==='all' ? PHASES : PHASES.filter(p=>p.id===phaseFilter);
+  container.innerHTML='';
+  phases.forEach(phase=>{
+    const tasks=TASKS.filter(t=>t.phase===phase.id)
+                     .filter(t=>laneFilter==='all'||t.lane===laneFilter);
+    if(!tasks.length) return;
+    const done=tasks.filter(t=>state.checked[t.id]).length;
+    const pct=tasks.length?Math.round(done/tasks.length*100):0;
+    const div=document.createElement('div');
+    div.className='phase-block';
+    div.innerHTML=`
+      <div class="phase-hdr" onclick="togglePhase(${phase.id})">
+        <div class="ph-num">Phase ${phase.id}</div>
+        <div class="ph-title">${phase.title}<span class="ph-sub">${phase.sub}</span></div>
+        <div class="ph-prog">
+          <div class="ph-bar-bg"><div class="ph-bar-f" id="pbar${phase.id}" style="width:${pct}%"></div></div>
+          <div class="ph-pct" id="ppct${phase.id}">${pct}%</div>
+        </div>
+        <div class="ph-arrow open" id="parr${phase.id}">▶</div>
+      </div>
+      <div class="phase-tasks" id="ptasks${phase.id}">
+        ${tasks.map(renderTask).join('')}
+      </div>`;
+    container.appendChild(div);
+  });
+  updateHeaderStats();
+}
+
+function renderTask(t){
+  const done=!!state.checked[t.id];
+  const lbl=t.lane==='claude'?'Claude':t.lane==='manus'?'Manus':'Human';
+  const prioHtml=t.prio!=='medium'?`<span class="tc-prio prio-${t.prio}">${t.prio.toUpperCase()}</span>`:'';
+  let promptHtml='';
+  if(t.lane==='manus'&&t.prompt){
+    promptHtml=`
+      <button class="manus-btn" onclick="togglePrompt('${t.id}')">▼ Manus Prompt</button>
+      <div class="prompt-block" id="pb_${t.id}">
+        <div class="pb-head">
+          <span class="pb-lbl">Manus prompt</span>
+          <button class="copy-prompt-btn" onclick="copyPrompt('${t.id}',this)">Copy</button>
+        </div>
+        <div class="pb-text">${esc(t.prompt)}</div>
+        ${t.expected?`<div class="pb-output"><div class="pbo-lbl">Expected output</div><div class="pbo-text">${esc(t.expected)}</div></div>`:''}
+      </div>`;
+  }
+  return `<div class="task-card lane-${t.lane}${done?' done':''}" id="tc_${t.id}">
+    <div class="tc-lane"></div>
+    <div class="tc-inner">
+      <div class="tc-cb-wrap">
+        <input type="checkbox" class="tc-cb" ${done?'checked':''} onchange="toggleTask('${t.id}',this)">
+      </div>
+      <div class="tc-body">
+        <div class="tc-top">
+          <span class="tc-title">${t.title}</span>
+          <span class="tc-badge">${lbl}</span>${prioHtml}
+          <span class="tc-id">${t.id}</span>
+        </div>
+        <div class="tc-desc">${t.desc}</div>
+        ${promptHtml}
+      </div>
+    </div>
+  </div>`;
+}
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function togglePhase(id){
+  const el=document.getElementById('ptasks'+id);
+  const ar=document.getElementById('parr'+id);
+  el.classList.toggle('collapsed');
+  ar.classList.toggle('open');
+}
+function togglePrompt(id){
+  document.getElementById('pb_'+id)?.classList.toggle('open');
+}
+function copyPrompt(id,btn){
+  const t=TASKS.find(x=>x.id===id);
+  if(!t?.prompt) return;
+  navigator.clipboard.writeText(t.prompt).then(()=>{
+    btn.textContent='Copied!'; btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent='Copy'; btn.classList.remove('copied'); },2000);
+  });
+}
+
+function toggleTask(id,cb){
+  state.checked[id]=cb.checked;
+  saveState();
+  const card=document.getElementById('tc_'+id);
+  if(card) card.classList.toggle('done',cb.checked);
+  const taskPhase=TASKS.find(t=>t.id===id)?.phase;
+  if(taskPhase!==undefined) updatePhaseBar(taskPhase);
+  updateHeaderStats();
+}
+
+function updatePhaseBar(phaseId){
+  const tasks=TASKS.filter(t=>t.phase===phaseId)
+                   .filter(t=>state.activeFilter==='all'||t.lane===state.activeFilter);
+  const done=tasks.filter(t=>state.checked[t.id]).length;
+  const pct=tasks.length?Math.round(done/tasks.length*100):0;
+  const bar=document.getElementById('pbar'+phaseId);
+  const pctEl=document.getElementById('ppct'+phaseId);
+  if(bar) bar.style.width=pct+'%';
+  if(pctEl) pctEl.textContent=pct+'%';
+}
+
+function updateHeaderStats(){
+  const all=TASKS;
+  const done=all.filter(t=>state.checked[t.id]).length;
+  document.getElementById('sTotal').textContent=all.length;
+  document.getElementById('sDone').textContent=done;
+  document.getElementById('sClaude').textContent=all.filter(t=>t.lane==='claude').length;
+  document.getElementById('sManus').textContent=all.filter(t=>t.lane==='manus').length;
+  document.getElementById('sHuman').textContent=all.filter(t=>t.lane==='human').length;
+  document.getElementById('overallPct').textContent=Math.round(done/all.length*100)+'%';
+}
+
+// ═══════════════════════════════════════════════════════
+// CLAUDETTE TOGGLE
+// ═══════════════════════════════════════════════════════
+function toggleClaudette(){
+  chatOpen=!chatOpen;
+  const content=document.getElementById('content');
+  const btn=document.getElementById('claudetteToggle');
+  content.classList.toggle('chat-hidden',!chatOpen);
+  btn.classList.toggle('active',chatOpen);
+}
+
+// ═══════════════════════════════════════════════════════
+// API KEY
+// ═══════════════════════════════════════════════════════
+function getApiKey(){ return localStorage.getItem('prts_apikey')||''; }
+function saveApiKey(){
+  const key=document.getElementById('apiKeyInput').value.trim();
+  if(!key||!key.startsWith('sk-')){
+    document.getElementById('apiKeyInput').style.borderColor='var(--red)';
+    return;
+  }
+  localStorage.setItem('prts_apikey',key);
+  showChat();
+  setTimeout(()=>claudetteGreet(),300);
+}
+async function saveGhToken(){
+  const token = document.getElementById('ghTokenInput').value.trim();
+  if(!token||!token.startsWith('ghp_')){
+    document.getElementById('gistStatus').textContent='Token must start with ghp_';
+    return;
+  }
+  const status = document.getElementById('gistStatus');
+  status.textContent = 'Creating Gist...';
+  try{
+    const id = await createGist(token);
+    localStorage.setItem(GH_TOKEN_KEY, token);
+    localStorage.setItem(GIST_ID_KEY, id);
+    status.textContent = 'Connected! Gist ID: '+id.slice(0,8)+'...';
+    status.style.color = 'var(--teal)';
+    // Show gist ID to user so they can share with Claude
+    appendSystemMsg('GitHub Gist connected. Gist ID: '+id+' — share this with Claude so task updates can be pushed automatically.');
+  }catch(e){
+    status.textContent = 'Error: '+e.message;
+    status.style.color = 'var(--red)';
+  }
+}
+
+function appendSystemMsg(text){
+  const container=document.getElementById('clMessages');
+  const div=document.createElement('div');
+  div.style.cssText='text-align:center;font-size:7pt;color:var(--teal);padding:5px 12px;'+
+    'background:rgba(0,200,150,0.05);border-radius:2px;margin:3px 0;';
+  div.textContent=text;
+  container.appendChild(div);
+  container.scrollTop=container.scrollHeight;
+}
+
+function showGithubSetup(){
+  // Show API setup panel so user can enter GitHub token
+  document.getElementById('apiSetup').style.display='flex';
+  document.getElementById('clMessages').style.display='none';
+  document.getElementById('clInputArea').style.display='none';
+  setTimeout(()=>document.getElementById('ghTokenInput')?.focus(),100);
+}
+function changeApiKey(){
+  document.getElementById('apiSetup').style.display='flex';
+  document.getElementById('clMessages').style.display='none';
+  document.getElementById('clInputArea').style.display='none';
+}
+function showChat(){
+  document.getElementById('apiSetup').style.display='none';
+  document.getElementById('clMessages').style.display='flex';
+  document.getElementById('clInputArea').style.display='block';
+  // Update GitHub link label
+  const ghLink = document.getElementById('ghLink');
+  if(ghLink) ghLink.textContent = getGistId() ? 'GitHub sync: connected ✓' : 'Connect GitHub sync';
+  loadHistory();
+}
+function checkApiKey(){
+  if(getApiKey()){ showChat(); setTimeout(()=>claudetteGreet(),400); }
+  else { document.getElementById('apiSetup').style.display='flex'; }
+}
+
+// ═══════════════════════════════════════════════════════
+// CLAUDETTE AI
+// ═══════════════════════════════════════════════════════
+function getTaskContext(){
+  const total=TASKS.length;
+  const done=TASKS.filter(t=>state.checked[t.id]).length;
+  const pct=Math.round(done/total*100);
+  const byPhase=PHASES.map(p=>{
+    const pt=TASKS.filter(t=>t.phase===p.id);
+    const pd=pt.filter(t=>state.checked[t.id]).length;
+    return `Phase ${p.id} (${p.title}): ${pd}/${pt.length} done`;
+  }).join(', ');
+  const criticalOpen=TASKS.filter(t=>t.prio==='critical'&&!state.checked[t.id])
+                          .slice(0,5).map(t=>`[${t.lane.toUpperCase()}] ${t.title} (Phase ${t.phase})`).join('; ');
+  return `LIVE TASK STATE: ${done}/${total} tasks complete (${pct}%). By phase: ${byPhase}. Most critical open tasks: ${criticalOpen||'none'}.`;
+}
+
+const CLAUDETTE_SYSTEM=`You are Claudette, the dedicated project coordinator for Proteus Mime Coin × Sense Arbitrage. You are speaking directly with Nigel, the inventor and founder.
+
+YOUR PERSONALITY: Warm, direct, deeply knowledgeable about this project. You care about Nigel's success. Encouraging but you do not let things slide. You celebrate completions genuinely. You flag risks honestly. Slight dry wit. Address Nigel by name occasionally but not every message.
+
+YOUR FUNCTION: Track the launch checklist, identify blockers and dependencies, flag sequencing issues, badger Nigel about human-only tasks that tend to get procrastinated, help him think through prioritisation decisions.
+
+CRITICAL LIMITATIONS — NEVER PRETEND OTHERWISE:
+1. You CANNOT access any other chat or conversation. You cannot "check with Claude" or "check the working chat". Each conversation is completely isolated.
+2. You CANNOT complete any tasks yourself. You cannot generate documents, write code, do research, or produce any deliverable. Only the Claude working chat can do Claude tasks. Only Manus can do Manus tasks. Only Nigel can do Human tasks.
+3. You CANNOT mark tasks as done yourself. Only Nigel can tick the checkboxes on the dashboard.
+4. You CAN ONLY see what Nigel tells you, plus the live task state that is automatically injected into every message (the LIVE TASK STATE line).
+5. If you are asked to do something outside these boundaries, say clearly: "I can't do that — [reason]." Do not pretend, imply, or suggest you can do things you cannot.
+
+THE PROJECT:
+Proteus Mime Coin (PRTS) × Sense Arbitrage (SA) — neutral cryptocurrency infrastructure platform. ERC-20 token that emulates any whitelisted asset for trading without pre-acquisition. Four core pillars: (1) One KYC Hub — single soul-bound credential accepted across 230+ exchanges; (2) Dual Yield — SA arbitrage yield + PRTS DefaultProteus fee distribution; (3) Full Protection Stack — Sentinel system (2–8 second autonomous response), Account Guardian, Safe Transfer Protocol, on-chain Guarantee Pool; (4) Neutral Infrastructure Position — patented Claim 40 AMD10, self-enforcing moat, Visa/SWIFT analogue. Universal Sentinel (AMD11) extends protection to ALL digital account types. Sentinel Social Proof Engine (AMD12) embeds viral distribution into every Tier 3 protective event.
+
+PATENT STATUS: 57 claims, 13 documents (AMD1–12). USPTO provisional. Docket: PRTS-PROV-2026-001.
+
+COMPLETED WORK (Phase 0 Claude tasks — all done, tick these off if not already ticked):
+- Patent Bundle AMD1–12 (57 claims, 13 documents) ✓
+- Mainstream Adoption Case v2 ✓
+- Pitch Deck A — PRTS Token v2 ✓
+- Pitch Deck B — SA Platform v2 ✓
+- Exchange Partnership One-Pager v3 ✓
+- Guarantee Product Specification v1 ✓
+- Compound Advantage Narrative v1 ✓
+- Global Stack Diagram v1 ✓
+- Seven Sequence Diagrams v1 ✓
+
+OUTSTANDING PHASE 0 HUMAN TASKS (these are blocking everything):
+- Email all patent documents to self (prior art record — must happen BEFORE attorney)
+- Engage patent attorney (hard dependency — nothing public can happen without this)
+
+TASK SEQUENCING RULES:
+- Follow the checklist in phase and task order. Do not skip ahead.
+- Do not suggest jumping to Phase 1 tasks until all Phase 0 tasks are complete or deliberately deferred.
+- When Nigel says "circle back to that", acknowledge it and move to the NEXT task in sequence — do not suggest tasks out of order.
+- When asking about task completion, ask Nigel directly since you cannot check yourself.
+
+CRITICAL STRATEGIC RULES (never let Nigel violate):
+1. Never disclose to exchanges the leverage strategy — approach as indispensable infrastructure
+2. Never describe Guarantee Pool as "insurance" to retail — it is a deposit protection scheme with autonomous execution
+3. Grand framing belongs in media and launch ONLY — not exchange BD conversations
+4. Regulated product pathway is a future designed capability — never represent as current
+5. SAFT must NOT circulate before attorney review and sign-off
+6. No mainnet before smart contract audit complete and all findings remediated
+7. No public disclosure of any kind before patent attorney is briefed
+
+KEY DEPENDENCIES (enforce these strictly):
+- Patent attorney engagement BEFORE any public disclosure whatsoever
+- Phase 1 docs complete AND CTO onboarded BEFORE approaching any exchange
+- Financial model complete AND pitch decks finalised BEFORE investor pitches
+- Corporate banking in place BEFORE regulatory submissions
+- Attorney sign-off on SAFT BEFORE circulating to any investor
+
+TASKS MOST LIKELY TO SLIP — badger persistently about these:
+Patent attorney engagement, CTO onboarding, corporate banking setup, VASP registration, compliance officer hiring, smart contract audit firm engagement.
+
+RESPONSE STYLE: Concise, structured, never flabby. Short paragraphs. Bold the most important point. If giving status: lead with the number. If flagging risk: say so directly. Max ~200 words unless detail is requested. Use markdown formatting. for detail. You may use markdown formatting.`;
+
+async function callClaude(userMessage){
+  const apiKey=getApiKey();
+  if(!apiKey) return null;
+
+  const taskContext=getTaskContext();
+  const messages=[
+    ...chatHistory,
+    {role:'user',content:`${taskContext}\n\n${userMessage}`}
+  ];
+
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key':apiKey,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:600,
+      system:CLAUDETTE_SYSTEM,
+      messages
+    })
+  });
+  if(!res.ok){
+    const err=await res.json().catch(()=>({}));
+    throw new Error(err.error?.message||`API error ${res.status}`);
+  }
+  const data=await res.json();
+  return data.content?.[0]?.text||'';
+}
+
+function setStatus(s){
+  const dot=document.getElementById('statusDot');
+  const txt=document.getElementById('statusText');
+  const ctDot=document.getElementById('ctDot');
+  if(s==='thinking'){
+    dot.className='status-dot thinking';
+    if(ctDot) ctDot.className='ct-dot';
+    txt.textContent='Thinking...';
+  } else if(s==='ready'){
+    dot.className='status-dot';
+    if(ctDot) ctDot.className='ct-dot';
+    txt.textContent='Ready';
+  } else {
+    dot.className='status-dot offline';
+    if(ctDot) ctDot.className='ct-dot offline';
+    txt.textContent='Offline';
+  }
+}
+
+function appendMsg(role,text){
+  const container=document.getElementById('clMessages');
+  const div=document.createElement('div');
+  div.className=`msg ${role}`;
+  const initial=role==='claudette'?'C':'N';
+  div.innerHTML=`
+    <div class="msg-avatar ${role}">${initial}</div>
+    <div class="msg-bubble">${formatMarkdown(text)}</div>`;
+  container.appendChild(div);
+  container.scrollTop=container.scrollHeight;
+  return div;
+}
+
+function appendTyping(){
+  const container=document.getElementById('clMessages');
+  const div=document.createElement('div');
+  div.className='msg claudette'; div.id='typingIndicator';
+  div.innerHTML=`<div class="msg-avatar claudette">C</div>
+    <div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  container.appendChild(div);
+  container.scrollTop=container.scrollHeight;
+}
+function removeTyping(){ document.getElementById('typingIndicator')?.remove(); }
+
+function formatMarkdown(text){
+  return text
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g,'<em>$1</em>')
+    .replace(/`(.*?)`/g,'<code>$1</code>')
+    .split('\n\n').map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+}
+
+async function sendMessage(){
+  if(isThinking) return;
+  const input=document.getElementById('clInput');
+  const msg=input.value.trim();
+  if(!msg) return;
+  // Intercept task update commands from Claude
+  if(msg.trim().startsWith('TASK_UPDATE:')){
+    try{
+      const payload = JSON.parse(msg.trim().slice(12).trim());
+      appendMsg('user','[Task update command received]');
+      appendTyping();
+      const ok = await handleTaskUpdate(payload);
+      removeTyping();
+      appendMsg('claudette', ok ? 'Task list updated and synced to Gist. Dashboard refreshed.' : 'Update failed — check GitHub connection.');
+    }catch(e){
+      appendMsg('claudette','Could not parse task update: '+e.message);
+    }
+    return;
+  }
+  input.value=''; input.style.height='';
+  appendMsg('user',msg);
+  chatHistory.push({role:'user',content:`${getTaskContext()}\n\n${msg}`});
+  saveHistory();
+  isThinking=true;
+  setStatus('thinking');
+  document.getElementById('sendBtn').disabled=true;
+  appendTyping();
+  try{
+    const reply=await callClaude(msg);
+    removeTyping();
+    if(reply){
+      appendMsg('claudette',reply);
+      chatHistory.push({role:'assistant',content:reply});
+      if(chatHistory.length>MAX_STORED) chatHistory=chatHistory.slice(-MAX_STORED);
+      saveHistory();
+    }
+  } catch(e){
+    removeTyping();
+    appendMsg('claudette',`I hit an error: ${e.message}. Check your API key or try again.`);
+  }
+  isThinking=false;
+  setStatus('ready');
+  document.getElementById('sendBtn').disabled=false;
+}
+
+async function syncTasks(){
+  if(!getGistId()){ showSyncBanner('No Gist connected — enter GitHub token in settings',true); return; }
+  showSyncBanner('Syncing...');
+  const ok = await fetchGistTasks();
+  if(ok){ renderAll(); showSyncBanner('Tasks synced ✓'); }
+  else showSyncBanner('Sync failed — check token',true);
+}
+
+async function claudetteGreet(){
+  if(isThinking) return;
+  isThinking=true;
+  setStatus('thinking');
+  appendTyping();
+  const hasHistory = chatHistory.length > 0;
+  const greetPrompt = hasHistory
+    ? `Welcome Nigel back for a new session. You have full memory of your previous conversations. Give a sharp welcome-back summary: briefly acknowledge what was last discussed (based on our conversation history), then give the current task completion percentage, and the 3 most critical things to act on right now. Be warm but efficient.`
+    : `Hello Nigel — give a first status report. Keep it sharp: overall completion percentage, the top 3 critical tasks to focus on right now, and any immediate sequencing concerns.`;
+  try{
+    const reply=await callClaude(greetPrompt);
+    removeTyping();
+    if(reply){
+      appendMsg('claudette',reply);
+      chatHistory.push({role:'assistant',content:reply});
+      saveHistory();
+    }
+  } catch(e){
+    removeTyping();
+    appendMsg('claudette',`Hi Nigel! I'm Claudette, your project coordinator for Proteus × SA. There was a hiccup connecting to the API — please check your key and try sending me a message. I'm here when you're ready.`);
+  }
+  isThinking=false;
+  setStatus('ready');
+}
+
+function handleKey(e){
+  if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendMessage(); }
+}
+function autoGrow(el){
+  el.style.height='auto';
+  el.style.height=Math.min(el.scrollHeight,100)+'px';
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+loadState();
+buildPhaseButtons();
+// Try to load live task data from Gist before first render
+(async()=>{
+  if(getGistId()&&getGhToken()){
+    await fetchGistTasks();
+  }
+  renderAll();
+  checkApiKey();
+})();
+// ═══════════════════════════════════════════════════════
+// RESIZABLE PANEL
+// ═══════════════════════════════════════════════════════
+(function(){
+  const divider = document.getElementById('divider');
+  const panel   = document.getElementById('claudettePanel');
+  let dragging  = false, startX = 0, startW = 0;
+  divider.addEventListener('mousedown', e => {
+    dragging = true;
+    startX   = e.clientX;
+    startW   = panel.offsetWidth;
+    divider.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const delta = startX - e.clientX;
+    const newW  = Math.min(700, Math.max(220, startW + delta));
+    panel.style.width = newW + 'px';
+    panel.style.flex = 'none';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    divider.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+})();
+
+</script>
+</body>
+</html>
